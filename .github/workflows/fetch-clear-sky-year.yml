@@ -22,7 +22,7 @@ jobs:
       - run: pip install numpy h5py
       - env:
           YEAR: ${{ matrix.year }}
-        run: python scripts/fetch_acm.py --year "$YEAR" --from-month 1 --to-month 12 --out "acm_year_$YEAR.npz"
+        run: python scripts/fetch_acm.py --year "$YEAR" --from-month 1 --to-month 12 --last-hour 24 --out "acm_year_$YEAR.npz"
       - uses: actions/upload-artifact@v4
         with:
           name: acm_year_${{ matrix.year }}

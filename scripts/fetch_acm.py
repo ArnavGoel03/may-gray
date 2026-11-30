@@ -47,6 +47,8 @@ def get(url, timeout=60):
 
 
 def first_key(day, hour):
+    if hour == 24:  # 24 means 00 UTC of the next day
+        day, hour = day + dt.timedelta(1), 0
     doy = day.timetuple().tm_yday
     prefix = f"{PRODUCT}/{day.year}/{doy:03d}/{hour:02d}/"
     xml = get(f"{BUCKET}/?list-type=2&prefix={prefix}").decode()
@@ -104,14 +106,19 @@ def main():
     # Defaults keep the May and June window the page is built on.
     ap.add_argument("--from-month", type=int, default=5, help="first month, 1 to 12")
     ap.add_argument("--to-month", type=int, default=6, help="last month, inclusive")
+    # 13 to 23 UTC is 6 AM to 4 PM PDT. 4 PM Pacific Standard Time is 00 UTC the next day, so a whole-year fetch
+    # needs --last-hour 24 (hour 24 = 00 UTC of the next day, stored in the same day row).
+    ap.add_argument("--last-hour", type=int, default=HOURS_UTC[-1], choices=range(23, 25),
+                    help="last UTC hour sampled, 23 (default) or 24")
     a = ap.parse_args()
+    hours_utc = list(range(HOURS_UTC[0], a.last_hour + 1))
 
     start = dt.date(a.year, a.from_month, 1)
     end = dt.date(a.year + 1, 1, 1) if a.to_month == 12 else dt.date(a.year, a.to_month + 1, 1)
     dates = [start + dt.timedelta(d) for d in range((end - start).days)]
     if a.days:
         dates = dates[: a.days]
-    jobs = [(di, hi, d, h) for di, d in enumerate(dates) for hi, h in enumerate(HOURS_UTC)]
+    jobs = [(di, hi, d, h) for di, d in enumerate(dates) for hi, h in enumerate(hours_utc)]
 
     with cf.ThreadPoolExecutor(16) as ex:
         keys = list(ex.map(lambda j: first_key(j[2], j[3]), jobs))
@@ -121,8 +128,8 @@ def main():
     first = next(i for i, k in enumerate(keys) if k)
     read_bcm(get(f"{BUCKET}/{keys[first]}"), idx)
     lats, lons, _, _ = idx[0]
-    cube = np.full((len(dates), len(HOURS_UTC), lats.size, lons.size), 255, np.uint8)
-    files = np.full((len(dates), len(HOURS_UTC)), "", dtype=object)
+    cube = np.full((len(dates), len(hours_utc), lats.size, lons.size), 255, np.uint8)
+    files = np.full((len(dates), len(hours_utc)), "", dtype=object)
 
     def work(i):
         di, hi, _, _ = jobs[i]
@@ -149,7 +156,7 @@ def main():
     np.savez_compressed(
         a.out, bcm=cube, lats=lats, lons=lons,
         dates=np.array([d.isoformat() for d in dates]),
-        hours_utc=np.array(HOURS_UTC), files=files.astype(str),
+        hours_utc=np.array(hours_utc), files=files.astype(str),
     )
 
 
