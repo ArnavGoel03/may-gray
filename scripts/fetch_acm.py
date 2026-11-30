@@ -101,10 +101,14 @@ def main():
     ap.add_argument("--year", type=int, required=True)
     ap.add_argument("--days", type=int, default=0, help="limit to the first N days (smoke test)")
     ap.add_argument("--out", required=True)
+    # Defaults keep the May and June window the page is built on.
+    ap.add_argument("--from-month", type=int, default=5, help="first month, 1 to 12")
+    ap.add_argument("--to-month", type=int, default=6, help="last month, inclusive")
     a = ap.parse_args()
 
-    start = dt.date(a.year, 5, 1)
-    dates = [start + dt.timedelta(d) for d in range((dt.date(a.year, 7, 1) - start).days)]
+    start = dt.date(a.year, a.from_month, 1)
+    end = dt.date(a.year + 1, 1, 1) if a.to_month == 12 else dt.date(a.year, a.to_month + 1, 1)
+    dates = [start + dt.timedelta(d) for d in range((end - start).days)]
     if a.days:
         dates = dates[: a.days]
     jobs = [(di, hi, d, h) for di, d in enumerate(dates) for hi, h in enumerate(HOURS_UTC)]
