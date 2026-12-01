@@ -5,8 +5,14 @@ San Diego's May Gray and June Gloom clear, built with D3.
 
 Live page: https://arnavgoel03.github.io/may-gray/
 
-This is the initial prototype. Section 1 (the map with the hour slider, Play, year buttons, clickable places and
-the linked chart) works; sections 2 to 4 are laid out as placeholders for the final version.
+The page has six parts. Section 1 (the map with the hour slider, Play, year buttons, clickable places and the
+linked chart) covers May and June. Section 2 shows two heat maps, month by hour, for a chosen place and for the
+coastal average. Section 3 shows every day of 2023 to 2025 as a thin bar, one row per year, for the coast, the inland
+valleys or the whole county. Section 4 explains the marine layer with a cross-section. Section 5 is a planner: pick a
+place, a month and an hour to see how often the sky was clear, with charts by hour, place and month. Section 6 is the
+takeaway. The cloud share is drawn with one stepped ramp of ten 10 point bins everywhere, and cells left out of every
+number are hatched. Sections 2, 3, 5 and 6 load `data/year.bin` and `data/year.json` after section 1 is interactive
+(`sections.js`, `season.js`, `daily.js`, `planner.js`, `remember.js`, with shared readings in `year.js`).
 
 ## Data
 
@@ -18,7 +24,7 @@ NOAA GOES-18 ABI Level 2 Clear Sky Mask (ABI-L2-ACMC, Pacific US sector), from t
   `uv run --with numpy --with h5py python scripts/fetch_acm.py --year 2023 --out data/raw/acm_2023.npz`.
 - `scripts/export_data.py` turns the cubes into `data/cloud.json`, the share of days each cell was cloudy at each
   hour from 8 AM to 4 PM Pacific Daylight Time, pooled and per year. It also marks 21 cells that read far cloudier
-  than their neighbours for several hours of the day; they are drawn in amber and left out of every number.
+  than their neighbours for several hours of the day; they are drawn hatched and left out of every number.
 - `data/coast.json` is the Natural Earth 10 m coastline clipped to the map.
 - `data/raw-year/acm_year_<year>.npz` are the same cubes for all twelve months, UTC hours 13 to 24 (24 is 00 UTC of
   the next day, so that 4 PM exists in winter). The `fetch-clear-sky-year` workflow builds them as run artifacts:
