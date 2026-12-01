@@ -9,13 +9,13 @@
 </head>
 <body>
   <header>
-    <p class="tag">DSC 106 Final Project, initial prototype</p>
+    <p class="tag">DSC 106 Final Project</p>
     <h1>When Does the May Gray Burn Off?</h1>
     <p class="lede">In May and June, San Diego mornings usually start under a low gray cloud deck, which people call May Gray and June Gloom. How long it lasts depends on where you are standing.</p>
     <p class="howto" id="howto" hidden></p>  <!-- numbers filled from the data once it has loaded -->
     <p class="jump"><a href="#w0">Jump to the prototype write-up</a></p>
     <p class="status" id="status" role="status">Loading the cloud data.</p>
-    <noscript><style>#status, .pending { display: none; }</style><p class="status error">This page draws its map and chart with JavaScript, which is turned off in this browser.</p></noscript>
+    <noscript><style>#status, .pending, .year-status { display: none; }</style><p class="status error">This page draws its map and chart with JavaScript, which is turned off in this browser.</p></noscript>
   </header>
 
   <!-- the hour row stays pinned while scrolling, so the map can be watched while the slider moves -->
@@ -40,7 +40,7 @@
         <figure class="map-wrap">
           <svg id="map" role="group" aria-label="Map of San Diego County showing the share of days each place was cloudy at the selected hour. The named places are buttons that draw that place in the chart."></svg>
           <div class="legend">
-            <svg id="legend" aria-hidden="true"></svg>
+            <svg id="legend" class="scale" aria-hidden="true"></svg>
             <span class="key"><i class="swatch masked"></i> not counted (reads far cloudier than its neighbours)</span>
           </div>
           <figcaption id="map-caption"></figcaption>
@@ -53,17 +53,98 @@
       </div>
     </section>
 
-    <section class="step planned" aria-labelledby="s2">
-      <h2 id="s2"><span class="num">2</span> Drag a line inland</h2>
-      <p>Planned for the final version. The reader will drag a line from the beach towards the mountains and see the chance of a gray morning drop along it, hour by hour.</p>
+    <section class="step" aria-labelledby="s2">
+      <h2 id="s2"><span class="num">2</span> The gray has a season</h2>
+      <p class="prose">The map above covers May and June. Across the whole year the picture changes. Each square below is one month at one hour: darker means cloudy on more days. Choose a place here, or click one on the map, to set it against the coast.</p>
+      <p class="status year-status">Loading the full-year data.</p>
+      <div class="year-body" hidden>  <!-- shown by sections.js once year.json and year.bin have loaded -->
+        <div class="field"><label for="season-place">Place</label><select id="season-place"></select></div>
+        <figure>
+          <div class="heat-pair">
+            <div class="panel"><h3 id="heat-place-title"></h3><svg id="heat-place" class="heat" role="group" aria-label="Heat map for the chosen place"></svg></div>
+            <div class="panel"><h3>Coastal average</h3><svg id="heat-coast" class="heat" role="group" aria-label="Heat map for the coastal average"></svg></div>
+          </div>
+          <svg id="season-scale" class="scale" aria-hidden="true"></svg>
+          <figcaption id="season-caption" aria-live="polite"></figcaption>
+        </figure>
+      </div>
     </section>
-    <section class="step planned" aria-labelledby="s3">
-      <h2 id="s3"><span class="num">3</span> Three different years</h2>
-      <p>Planned for the final version. The year buttons above already switch the map and the chart; this section will put the three years side by side, so that the average does not hide how much they differ.</p>
+
+    <section class="step" aria-labelledby="s3">
+      <h2 id="s3"><span class="num">3</span> Three years, day by day</h2>
+      <p class="prose">Averages hide single days. Each thin bar is one day, from 1 January 2023 to 31 December 2025. Darker means more of that day, between 8 AM and 4 PM, was cloudy.</p>
+      <p class="status year-status">Loading the full-year data.</p>
+      <div class="year-body" hidden>
+        <figure>
+          <fieldset class="years">
+            <legend class="vh">Place to show</legend>
+            <div class="seg" id="series-radios"></div>  <!-- Coast, Inland valleys, Whole county; filled by daily.js -->
+          </fieldset>
+          <svg id="strip" role="group" tabindex="0" aria-label="Daily share of the day cloudy, one bar per day"></svg>
+          <svg id="strip-scale" class="scale" aria-hidden="true"></svg>
+          <figcaption id="strip-caption" aria-live="polite"></figcaption>
+        </figure>
+      </div>
     </section>
-    <section class="step planned" aria-labelledby="s4">
+
+    <section class="step" aria-labelledby="s4">
       <h2 id="s4"><span class="num">4</span> Why it happens</h2>
-      <p>Planned for the final version. Short annotations will explain the marine layer: cool ocean air trapped under warmer air, which burns off as the land heats up.</p>
+      <p class="prose">In late spring the ocean off San Diego is still cold while the land warms quickly. Air resting on the cold water is cool and damp, and a layer of warmer air sits above it like a lid. Low cloud forms under that lid and drifts ashore overnight.</p>
+      <p class="prose">After sunrise the land heats the air from below, and the cloud thins from its inland edge back towards the beach. That is the retreat the first map shows, and it is why a valley clears hours before the coast.</p>
+      <p class="prose">Winter cloud is different. It arrives with storms that cover the coast and the valleys alike, which is why the winter months above show almost no gap between them.</p>
+      <figure class="cross">
+        <svg viewBox="0 0 520 300" role="img" aria-label="Cross-section from the cold ocean on the left to warm land on the right: low cloud sits under a layer of warmer air and clears from its inland edge first as the land heats up.">
+          <defs>
+            <g id="deck"><circle cx="40" cy="152" r="20" /><circle cx="80" cy="145" r="24" /><circle cx="125" cy="150" r="22" /><circle cx="165" cy="143" r="26" /><circle cx="210" cy="148" r="24" /><circle cx="255" cy="144" r="24" /><circle cx="295" cy="152" r="20" /><circle cx="325" cy="160" r="14" /></g>
+            <marker id="arrowhead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="arrow-head" /></marker>
+          </defs>
+          <rect class="sky" width="520" height="300" />
+          <path class="damp" d="M0,135H280Q335,140 345,175L200,200H0Z" />
+          <use href="#deck" class="cloud-edge" />
+          <use href="#deck" class="cloud-fill" />
+          <path class="land" d="M200,200C270,196 360,150 520,112V300H200Z" />
+          <rect class="sea" y="200" width="200" height="100" />
+          <line class="lid" x1="0" y1="78" x2="400" y2="78" />
+          <line class="sun-ray" x1="440" y1="12" x2="440" y2="18" /><line class="sun-ray" x1="470" y1="40" x2="464" y2="40" /><line class="sun-ray" x1="410" y1="40" x2="416" y2="40" /><line class="sun-ray" x1="461" y1="19" x2="457" y2="23" /><line class="sun-ray" x1="419" y1="19" x2="423" y2="23" />
+          <circle class="sun" cx="440" cy="40" r="16" />
+          <line class="clear-arrow" x1="345" y1="112" x2="262" y2="112" marker-end="url(#arrowhead)" />
+          <text class="fig-label" x="8" y="68">Warm air above (the lid)</text>
+          <text class="fig-label" x="345" y="100" text-anchor="end">Clears from inland first</text>
+          <text class="fig-label" x="165" y="152" text-anchor="middle">Low cloud</text>
+          <text class="fig-label" x="8" y="192">Cool, damp air</text>
+          <text class="fig-label" x="12" y="256">Cold ocean</text>
+          <text class="fig-label" x="300" y="236">Land heats up</text>
+        </svg>
+      </figure>
+    </section>
+
+    <section class="step" aria-labelledby="s5">
+      <h2 id="s5"><span class="num">5</span> Plan around it</h2>
+      <p class="prose">Choose a place, a month and an hour to see how often the sky there was clear in 2023 to 2025. This counts the past three years. It is not a forecast, and the satellite counts any cloud, including thin high cloud.</p>
+      <p class="status year-status">Loading the full-year data.</p>
+      <div class="year-body" hidden>
+        <div class="plan-controls">
+          <div class="field"><label for="plan-place">Place</label><select id="plan-place"></select></div>
+          <div class="field"><label for="plan-month">Month</label><select id="plan-month"></select></div>
+          <div class="field"><label for="plan-hour">Hour</label><select id="plan-hour"></select></div>
+        </div>
+        <figure class="plan-result">
+          <p class="plan-head" id="plan-head" aria-live="polite"></p>
+          <div class="marks" id="plan-marks" aria-hidden="true"></div>
+          <p class="plan-detail" id="plan-detail"></p>
+        </figure>
+        <div class="plan-charts">
+          <figure><h3>By hour</h3><svg id="plan-by-hour" class="rows" role="group" aria-label="Share of days clear by hour of day. Each row is a button that sets the hour."></svg><figcaption id="plan-by-hour-caption" aria-live="polite"></figcaption></figure>
+          <figure><h3>By place</h3><svg id="plan-by-place" class="rows" role="group" aria-label="Share of days clear at each named place, clearest first. Each row is a button that sets the place."></svg><figcaption id="plan-by-place-caption" aria-live="polite"></figcaption></figure>
+          <figure><h3>By month</h3><svg id="plan-by-month" class="rows" role="group" aria-label="Share of days clear by month. Each row is a button that sets the month."></svg><figcaption id="plan-by-month-caption" aria-live="polite"></figcaption></figure>
+        </div>
+      </div>
+    </section>
+
+    <section class="step" aria-labelledby="s6">
+      <h2 id="s6">What to remember</h2>
+      <p class="status year-status">Loading the full-year data.</p>
+      <p class="prose year-body" id="remember-text" hidden></p>
     </section>
 
     <section class="writeup" aria-labelledby="w0">
@@ -91,7 +172,7 @@
       const s = document.getElementById("status");
       s.textContent = "The page could not start. Open it from https://arnavgoel03.github.io/may-gray/ or reload to try again.";
       s.classList.add("error");
-      for (const el of document.querySelectorAll(".pending")) el.hidden = true;  // no blank space where the controls would be
+      for (const el of document.querySelectorAll(".pending, .year-status")) el.hidden = true;  // no blank space where the controls would be
     });
   </script>
 </body>
