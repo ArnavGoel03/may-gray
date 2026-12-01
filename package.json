@@ -6,7 +6,7 @@
   "scripts": {
     "data": "uv run --with numpy python scripts/export_data.py",
     "data:year": "uv run --with numpy python -I scripts/export_year.py",
-    "check": "node --check app.js && node --check tests/browser.mjs",
+    "check": "for f in app.js year.js season.js daily.js planner.js remember.js sections.js tests/browser.mjs; do node --check $f || exit 1; done",
     "test": "node tests/browser.mjs"
   },
   "devDependencies": {

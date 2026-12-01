@@ -1,15 +1,12 @@
-// When Does the May Gray Burn Off? Initial prototype: a cloud share map with an hour slider, linked to a line chart.
+// When Does the May Gray Burn Off? Section 1: a cloud share map with an hour slider, linked to a line chart. Also holds
+// what the full-year sections (sections.js and the modules it loads) share: the pick, the ramp, the legend and the tooltip.
 // D3 7.9.2 is loaded by index.html from vendor/ as the global `d3`, so the page does not depend on a CDN.
 /* global d3 */
 
-// Named places (lat, lon). The coastal ones feed the coastal average; same list and coordinates as the proposal.
-const PLACES = {
-  "Oceanside": [33.195, -117.379], "Encinitas": [33.037, -117.292], "UC San Diego": [32.880, -117.234],
-  "Pacific Beach": [32.797, -117.254], "Downtown": [32.716, -117.161], "Imperial Beach": [32.584, -117.113],
-  "Escondido": [33.119, -117.086], "El Cajon": [32.795, -116.962], "Ramona": [33.042, -116.868],
-  "Alpine": [32.835, -116.766], "Julian": [33.079, -116.602],
-};
-const COASTAL = ["Oceanside", "Encinitas", "UC San Diego", "Pacific Beach", "Imperial Beach"];
+// Named places (lat, lon) and which of them are coastal or inland come from data/places.json, the one list the Python
+// export reads too. The coastal ones feed the coastal average. Filled by init(); the other modules read them after that.
+export const PLACES = {};
+export let COASTAL, INLAND;
 const MAP_PLACES = ["Oceanside", "UC San Diego", "Downtown", "Escondido", "El Cajon", "Ramona", "Julian"];
 const START_PLACE = "El Cajon";               // an inland valley, so the first chart already shows the gap to the coast
 const ALL = "all";
@@ -31,11 +28,15 @@ const BAR_GAP = 8;        // px kept between the pinned bar and whatever a focus
 const BOX = 1;
 // The right margin holds the end labels; 118 fits the longest one ("UC San Diego") in bold at phone text size.
 const LINE = { w: 460, h: 330, top: 14, right: 118, bottom: 34, left: 48 };
-const LEGEND = { w: 260, h: 40, bar: 10, steps: 60 };
+const LEGEND = { w: 260, h: 46, bar: 10 };
+const BINS = 10;          // the cloud ramp is stepped, not continuous: ten bins of 10 points each, so a colour reads as a range
+const HATCH = 4;          // spacing of the diagonal hatch, in SVG units
+const MID = 50;           // the legend's tick for "half of days"
+export const YEAR_FAILED = "The full-year data could not be loaded. Reload to try again.";
 
-const $ = (id) => document.getElementById(id);
+export const $ = (id) => document.getElementById(id);
 /** A colour token as rgb(): d3 cannot parse the space-separated hsl() the tokens are written in, the browser can. */
-function token(name) {
+export function token(name) {
   const probe = document.body.appendChild(document.createElement("i"));
   probe.style.color = `var(${name})`;
   probe.style.forcedColorAdjust = "none";  // in Windows high contrast the probe's colour would be forced to the text colour
@@ -43,12 +44,13 @@ function token(name) {
   probe.remove();
   return rgb;
 }
-const hourLabel = (h) => (h === 12 ? "noon" : `${h % 12 || 12} ${h < 12 ? "AM" : "PM"}`);
-const pct = (v) => `${Math.round(v)}%`;
+export const hourLabel = (h) => (h === 12 ? "noon" : `${h % 12 || 12} ${h < 12 ? "AM" : "PM"}`);
+export const pct = (v) => `${Math.round(v)}%`;
 
 // tip: the cell under the pointer and where the pointer is, or null when the pointer is off the map
-const state = { hour: 0, group: ALL, pick: { name: START_PLACE }, timer: null, tip: null };
-let data, color, cellW, cellH, mapH;
+export const state = { hour: 0, group: ALL, pick: { name: START_PLACE }, timer: null, tip: null };
+export let data;
+let bins, cellW, cellH, mapH;
 window.mayGrayStarted = true;  // read by the load-event check in index.html
 
 init().catch((err) => {
@@ -62,19 +64,24 @@ init().catch((err) => {
 
 async function init() {
   // The coastline is decoration: without it the map still reads, so its failure only drops the line.
-  const [cloud, coast] = await Promise.all([
+  const [cloud, places, coast] = await Promise.all([
     d3.json("data/cloud.json"),
+    d3.json("data/places.json"),
     d3.json("data/coast.json").catch((err) => { console.warn("coastline not loaded", err); return null; }),
   ]);
+  Object.assign(PLACES, places.places);
+  COASTAL = places.coastal;
+  INLAND = places.inland;
   data = cloud;
   data.maskedSet = new Set(cloud.masked);
   for (const [name, [lat, lon]] of Object.entries(PLACES)) PLACES[name].cell = cellOf(lat, lon);
   state.pick = { name: START_PLACE, ...at(START_PLACE) };
-  color = d3.scaleSequential(d3.interpolateLab(token("--cloud-0"), token("--cloud-100"))).domain([0, 100]);
+  const ramp = d3.interpolateLab(token("--cloud-0"), token("--cloud-100"));
+  bins = d3.range(BINS).map((k) => ramp(k / (BINS - 1)));
 
   buildControls();
   buildMap(coast);
-  buildLegend();
+  drawLegend(d3.select("#legend"));
   buildLine();
   writeIntro();
   // Shown only once everything is built, so a failure above leaves no half-built controls on screen.
@@ -90,14 +97,22 @@ async function init() {
   addEventListener("resize", pinBar);
   $("status").hidden = true;
   render();
+  // The full-year sections load after section 1 is interactive and never hold it up.
+  import("./sections.js").then((m) => m.start()).catch((err) => {
+    console.error(err);
+    for (const s of document.querySelectorAll(".year-status")) { s.textContent = YEAR_FAILED; s.classList.add("error"); s.hidden = false; }
+  });
 }
+
+/** The colour of a cloud share (percent): one of BINS steps, the same on the map, the legend and every year chart. */
+export function binColor(v) { return bins[Math.min(BINS - 1, Math.floor(v / (100 / BINS)))]; }
 
 // ---- data access -----------------------------------------------------------------------------------------------
 
 function cellOf(lat, lon) {
   return { i: Math.round((lat - data.lat0) / data.step), j: Math.round((lon - data.lon0) / data.step) };
 }
-function at(name) { return PLACES[name].cell; }
+export function at(name) { return PLACES[name].cell; }
 function isMasked(i, j) { return data.maskedSet.has(i * data.nlon + j); }
 function latOf(i) { return data.lat0 + i * data.step; }
 function lonOf(j) { return data.lon0 + j * data.step; }
@@ -107,17 +122,18 @@ function value(group, hour, i, j) {
   const v = data.grids[group][hour][i * data.nlon + j];
   return v === data.noValue ? NaN : (v * 100) / data.scale;
 }
-/** Mean over the cells within BOX of (i, j) that have a value. */
-function boxMean(group, hour, i, j) {
+/** Mean of read(a, b) over the cells within BOX of (i, j) that have a value; the full-year sections use it too. */
+export function boxAverage(i, j, read) {
   const vals = [];
   for (let a = Math.max(i - BOX, 0); a <= Math.min(i + BOX, data.nlat - 1); a++) {
     for (let b = Math.max(j - BOX, 0); b <= Math.min(j + BOX, data.nlon - 1); b++) {
-      const v = value(group, hour, a, b);
+      const v = read(a, b);
       if (!Number.isNaN(v)) vals.push(v);
     }
   }
   return vals.length ? d3.mean(vals) : NaN;
 }
+function boxMean(group, hour, i, j) { return boxAverage(i, j, (a, b) => value(group, hour, a, b)); }
 function curve(group, i, j) { return data.hours.map((_, h) => boxMean(group, h, i, j)); }
 function coastCurve(group) {
   const curves = COASTAL.map((n) => curve(group, at(n).i, at(n).j));
@@ -138,7 +154,7 @@ function groupLabel(group) {
   const [a, b] = d3.extent(data.years);
   return group === ALL ? `May and June, ${a} to ${b} (${data.days[ALL]} days)` : `May and June ${group} (${data.days[group]} days)`;
 }
-function pickLabel() {
+export function pickLabel() {
   const p = state.pick;
   return p.name ?? `${latOf(p.i).toFixed(2)} N, ${Math.abs(lonOf(p.j)).toFixed(2)} W`;
 }
@@ -157,12 +173,15 @@ function buildControls() {
 
   $("play").addEventListener("click", () => (state.timer ? stop() : play()));
 
-  const opts = [ALL, ...data.years.map(String)];
-  const labels = d3.select("#year-radios").selectAll("label").data(opts).join("label");
-  labels.append("input").attr("type", "radio").attr("name", "year").attr("value", (d) => d)
-    .property("checked", (d) => d === state.group)
-    .on("change", (event, d) => { state.group = d; render(); });
-  labels.append("span").text((d) => (d === ALL ? "All years" : d));
+  const opts = [ALL, ...data.years.map(String)].map((value) => ({ value, label: value === ALL ? "All years" : value }));
+  buildSeg("#year-radios", "year", opts, state.group, (v) => { state.group = v; render(); });
+}
+/** A segmented control of radio buttons ({value, label} options); the year buttons and the strip's series use it. */
+export function buildSeg(host, name, options, checked, onChange) {
+  const labels = d3.select(host).selectAll("label").data(options).join("label");
+  labels.append("input").attr("type", "radio").attr("name", name).attr("value", (d) => d.value)
+    .property("checked", (d) => d.value === checked).on("change", (event, d) => onChange(d.value));
+  labels.append("span").text((d) => d.label);
 }
 
 const TICK_GAP = 6;  // px of clear space required between two neighbouring hour labels
@@ -205,6 +224,11 @@ function buildMap(coast) {
   cellH = cellW / Math.cos((MID_LAT * Math.PI) / 180);
   mapH = cellH * data.nlat;
   const svg = d3.select("#map").attr("viewBox", `0 0 ${MAP_W} ${mapH}`);
+  // The hatch for cells left out of every number; the year charts use it for "no value" too. Colours are in style.css.
+  const hatch = svg.append("defs").append("pattern").attr("id", "hatch").attr("width", HATCH).attr("height", HATCH)
+    .attr("patternUnits", "userSpaceOnUse").attr("patternTransform", "rotate(45)");
+  hatch.append("rect").attr("class", "hatch-bg").attr("width", HATCH).attr("height", HATCH);
+  hatch.append("line").attr("class", "hatch-line").attr("x1", HATCH / 2).attr("x2", HATCH / 2).attr("y1", 0).attr("y2", HATCH);
   const cells = d3.range(data.nlat * data.nlon);
   // Row 0 is the southernmost latitude, so rows are drawn from the bottom up.
   svg.append("g").attr("class", "cells").selectAll("rect").data(cells).join("rect")
@@ -266,8 +290,7 @@ function buildMap(coast) {
       if (moved) return;
       const c = cellAt(event);
       if (!c) return;
-      state.pick = c;
-      render();
+      choose(c);
       // A touch has no hover, so the tapped cell's reading is shown at the tap until the page scrolls.
       if (type === "touch") trackTip(event);
     });
@@ -283,10 +306,17 @@ function cellAt(event) {
   const j = Math.floor(mx / cellW), i = Math.floor((mapH - my) / cellH);
   return i >= 0 && i < data.nlat && j >= 0 && j < data.nlon ? { i, j } : null;
 }
-function pickPlace(name) {
+export function pickPlace(name) {
   hideTip();  // a reading left from an earlier cell tap would otherwise be redrawn by render()
-  state.pick = { name, ...at(name) };
+  choose({ name, ...at(name) });
+}
+// The pick is shared: the map, the line chart and the full-year sections all follow it.
+const pickListeners = [];
+export function onPick(fn) { pickListeners.push(fn); }
+function choose(pick) {
+  state.pick = pick;
   render();
+  for (const fn of pickListeners) fn();
 }
 
 function trackTip(event) {
@@ -306,32 +336,39 @@ function drawTip() {
     ? "Not counted: this cell reads far cloudier than its neighbours for several hours of the day."
     : Number.isNaN(v) ? "No reading at this hour."
     : `Cloudy on ${pct(v)} of days at ${hourLabel(data.hours[state.hour])}.`;
+  showTip(where, what, t.x, t.y);
+}
+/** The shared tooltip: a bold title and a reading, kept inside the window by flipping to the other side of (x, y). */
+export function showTip(title, text, x, y) {
   const tip = $("tip");
-  tip.replaceChildren(Object.assign(document.createElement("b"), { textContent: where }), what);
+  tip.replaceChildren(Object.assign(document.createElement("b"), { textContent: title }), text);
   tip.hidden = false;
-  // Keep the tooltip inside the window: flip to the other side of the pointer near the right and bottom edges.
   const gap = 14, r = tip.getBoundingClientRect();
-  const left = t.x + gap + r.width > innerWidth ? t.x - gap - r.width : t.x + gap;
-  const top = t.y + gap + r.height > innerHeight ? t.y - gap - r.height : t.y + gap;
+  const left = x + gap + r.width > innerWidth ? x - gap - r.width : x + gap;
+  const top = y + gap + r.height > innerHeight ? y - gap - r.height : y + gap;
   tip.style.left = `${Math.max(4, left)}px`;
   tip.style.top = `${Math.max(4, top)}px`;
 }
-function hideTip() {
+export function hideTip() {
   state.tip = null;
   $("tip").hidden = true;
   d3.select("#map .hover").attr("visibility", "hidden");
 }
 
-function buildLegend() {
-  const { w, h, bar, steps } = LEGEND;
-  const svg = d3.select("#legend").attr("viewBox", `0 0 ${w} ${h}`);
+/** The stepped legend: one swatch per bin, a tick at every bin edge and a longer one at 50%. */
+export function drawLegend(svg) {
+  const { w, h, bar } = LEGEND;
+  svg.attr("viewBox", `0 0 ${w} ${h}`);
   const x = d3.scaleLinear([0, 100], [8, w - 14]);
+  const edges = d3.range(0, 101, 100 / BINS);
   svg.append("text").attr("class", "title").attr("x", x(0)).attr("y", 10).text("Share of days cloudy");
-  svg.append("g").selectAll("rect").data(d3.range(steps)).join("rect")
-    .attr("x", (k) => x((k * 100) / steps)).attr("y", 15).attr("height", bar)
-    .attr("width", (x(100) - x(0)) / steps + 0.5).attr("fill", (k) => color(((k + 0.5) * 100) / steps));
-  svg.append("g").selectAll("text").data([0, 25, 50, 75, 100]).join("text")
-    .attr("x", (d) => x(d)).attr("y", 15 + bar + 12).attr("text-anchor", "middle").text((d) => `${d}%`);
+  svg.append("g").selectAll("rect").data(edges.slice(0, -1)).join("rect")
+    .attr("x", (e) => x(e)).attr("y", 15).attr("height", bar)
+    .attr("width", x(100 / BINS) - x(0)).attr("fill", (e) => binColor(e));
+  svg.append("g").selectAll("line").data(edges).join("line").attr("class", (e) => (e === MID ? "tick mid" : "tick"))
+    .attr("x1", (e) => x(e)).attr("x2", (e) => x(e)).attr("y1", 15).attr("y2", (e) => 15 + bar + (e === MID ? 5 : 2));
+  svg.append("g").selectAll("text").data([0, MID, 100]).join("text")
+    .attr("x", (d) => x(d)).attr("y", 15 + bar + 16).attr("text-anchor", "middle").text((d) => `${d}%`);
 }
 
 // ---- line chart ------------------------------------------------------------------------------------------------
@@ -384,7 +421,8 @@ function writeIntro() {
     + `Pacific Daylight Time, ${groupLabel(ALL)}, on a ${data.step} degree grid. The mask counts any cloud, not only the marine layer. `
     + `Earlier hours are left out because the mask misses much of the low cloud around sunrise, and a few scans are `
     + `missing, so some cells count one or two days fewer. `
-    + `Coastline: Natural Earth.`;
+    + `Coastline: Natural Earth. `
+    + `Sections 2 to 5 use the same product for every day of ${d3.extent(data.years).join(" to ")}, binned by Pacific local time.`;
 }
 
 function render() {
@@ -397,7 +435,7 @@ function render() {
   // map
   const grid = data.grids[group][hour];
   d3.select("#map .cells").selectAll("rect")
-    .attr("fill", (k) => (data.maskedSet.has(k) || grid[k] === data.noValue ? null : color((grid[k] * 100) / data.scale)))
+    .attr("fill", (k) => (data.maskedSet.has(k) || grid[k] === data.noValue ? null : binColor((grid[k] * 100) / data.scale)))
     .attr("fill-opacity", (k) => (!data.maskedSet.has(k) && grid[k] === data.noValue ? 0 : null));
   const i0 = Math.max(pick.i - BOX, 0), i1 = Math.min(pick.i + BOX, data.nlat - 1);
   const j0 = Math.max(pick.j - BOX, 0), j1 = Math.min(pick.j + BOX, data.nlon - 1);
@@ -442,4 +480,4 @@ function render() {
   drawTip();
 }
 /** Chart end labels have little room: a picked cell is labelled by its role, a place by its name. */
-function shortName(name) { return state.pick.name ? name : "Picked cell"; }
+export function shortName(name) { return state.pick.name ? name : "Picked cell"; }

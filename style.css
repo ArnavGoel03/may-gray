@@ -12,10 +12,11 @@
   --accent-soft: hsl(18 85% 95%);
   --coast: hsl(205 70% 40%);            /* the coastal average line; blue against orange stays distinct for colour-blind readers */
   --tip-bg: hsl(222 28% 13% / 0.94);
-  /* Cloud share ramp, read by app.js: pale sand = rarely cloudy, slate = cloudy most days. Lightness falls steadily. */
+  /* Cloud share ramp, read by app.js, which cuts it into ten bins of 10 points: pale sand = rarely cloudy, slate = cloudy most days. */
   --cloud-0: hsl(44 52% 93%);
   --cloud-100: hsl(215 18% 26%);
-  --masked: hsl(36 78% 57%);            /* cells left out of every number */
+  --masked: hsl(220 9% 46%);            /* the hatch lines of cells left out of every number; neutral, so it never reads as the orange pick */
+  --land: hsl(36 22% 82%);              /* land in the marine layer figure */
   --map-bg: hsl(220 15% 92%);
   --halo: hsl(0 0% 100%);
   --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -133,11 +134,6 @@ h2 {
   flex: none; display: inline-grid; place-items: center; width: 1.6rem; height: 1.6rem; translate: 0 -0.1em;
   font: 650 0.85rem var(--font-sans); color: var(--panel); background: var(--accent); border-radius: var(--r-pill);
 }
-.planned { padding: var(--pad); border: 1px dashed var(--rule); border-radius: var(--r-lg); }
-.planned h2 { color: var(--muted); font-size: 1.15rem; margin-bottom: 6px; }
-.planned .num { background: var(--muted); }
-.planned p { margin: 0; color: var(--muted); max-width: var(--measure); }
-
 .views { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: var(--gap); align-items: start; }
 figure { margin: 0; padding: var(--pad); background: var(--panel); border-radius: var(--r-lg); box-shadow: var(--shadow-md); }
 figcaption { margin-top: 10px; font-size: 0.9rem; line-height: 1.5; color: var(--ink-soft); text-wrap: pretty; }
@@ -146,7 +142,9 @@ svg { display: block; width: 100%; height: auto; }
 /* Map */
 #map { background: var(--map-bg); border-radius: calc(var(--r-lg) - var(--pad) + var(--r-sm)); cursor: crosshair; touch-action: manipulation; }
 #map .cells { shape-rendering: crispEdges; }  /* no anti-aliased seams between neighbouring cells */
-#map .masked { fill: var(--masked); }
+#map .masked, .none { fill: url(#hatch); }  /* a diagonal hatch, drawn by the pattern in the map's defs */
+.hatch-bg { fill: var(--map-bg); }
+.hatch-line { stroke: var(--masked); stroke-width: 1.1; }
 #map .coast-halo { fill: none; stroke: var(--halo); stroke-width: 3.2; stroke-opacity: 0.55; stroke-linejoin: round; }
 #map .coast { fill: none; stroke: var(--ink); stroke-width: 1.2; stroke-linejoin: round; }
 #map .hover { fill: none; stroke: var(--ink); stroke-width: 1.5; pointer-events: none; }
@@ -167,15 +165,17 @@ svg { display: block; width: 100%; height: auto; }
 #map .place:focus-visible .dot { stroke: var(--accent); stroke-width: 3.5; }
 #map .place.on:focus-visible .dot { stroke: var(--ink); }  /* the picked dot is already accent, so its ring is ink */
 .legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; margin-top: 10px; font-size: 0.82rem; color: var(--muted); }
-#legend { width: 260px; max-width: 100%; flex: none; }
-#legend text { font: 11px var(--font-sans); fill: var(--muted); }
-#legend .title { fill: var(--ink-soft); font-weight: 600; }
+.scale { width: 260px; max-width: 100%; flex: none; }
+.scale text { font: 11px var(--font-sans); fill: var(--muted); }
+.scale .title { fill: var(--ink-soft); font-weight: 600; }
+.scale .tick { stroke: var(--ink-soft); stroke-width: 1; }
+.scale .tick.mid { stroke: var(--ink); stroke-width: 2; }  /* half of days */
 .key { display: inline-flex; align-items: center; gap: 6px; }
 .swatch { width: 12px; height: 12px; border-radius: 2px; display: inline-block; }
-.swatch.masked { background: var(--masked); }
+.swatch.masked { background: repeating-linear-gradient(45deg, var(--masked) 0 1.2px, var(--map-bg) 1.2px 3.5px); }
 
 /* Line chart */
-.line-wrap h3 { margin: 0 0 8px; font-size: 1.05rem; line-height: 1.3; text-wrap: balance; }
+figure h3 { margin: 0 0 8px; font-size: 1.05rem; line-height: 1.3; text-wrap: balance; }
 /* Space is kept for both charts before the data arrives, so the page does not jump when they are drawn. The ratios are
    the viewBoxes app.js draws: the map is MAP_W (1010) wide and 56 rows of 10 / cos(33.05 deg) units tall, the chart
    is LINE.w x LINE.h. */
@@ -203,6 +203,62 @@ svg { display: block; width: 100%; height: auto; }
 }
 #tip b { display: block; font-weight: 650; }
 
+/* Full-year sections */
+.prose { margin: 0 0 12px; max-width: var(--measure); text-wrap: pretty; }
+.step > .status { margin: 0 0 12px; }
+.field { display: inline-flex; flex-direction: column; gap: 4px; margin: 0 var(--gap) 12px 0; font-size: 0.85rem; font-weight: 600; color: var(--ink-soft); }
+select {
+  min-width: 9rem; padding: 6px 10px; font: 500 0.95rem var(--font-sans); color: var(--ink); background: var(--panel);
+  border: 1px solid var(--rule); border-radius: var(--r-sm);
+}
+.years + svg { margin-top: 12px; }
+#strip + .scale { margin-top: 10px; }
+.heat-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap); margin-bottom: 10px; }
+.heat text, #strip text, .rows text { font: 11px var(--font-sans); fill: var(--muted); }
+.heat text.note, #strip text.note { font-weight: 600; fill: var(--ink-soft); }
+.heat .cells rect { stroke: var(--panel); stroke-width: 1; cursor: pointer; }
+.heat .cells rect:focus-visible { outline: none; }
+.heat .bracket { fill: none; stroke: var(--ink-soft); stroke-width: 1.5; stroke-linejoin: round; }
+.heat .marker { fill: var(--ink-soft); }
+.cursor { fill: none; stroke: var(--ink); stroke-width: 2; pointer-events: none; }
+.cursor.focus { stroke: var(--accent); stroke-width: 3; }  /* the keyboard's square is ringed in the focus colour */
+#strip { cursor: crosshair; }
+#strip .band { fill: var(--accent-soft); }
+#strip .day { shape-rendering: crispEdges; }
+#strip .tick { stroke: var(--muted); }
+#strip .marker { stroke: var(--ink); stroke-width: 1.5; }
+.plan-controls { margin-bottom: 4px; }
+.plan-result { margin-bottom: var(--gap); }
+.plan-head { margin: 0 0 10px; font: 600 1.3rem/1.3 var(--font-display); text-wrap: balance; }
+.plan-detail { margin: 10px 0 0; color: var(--ink-soft); }
+.marks i { display: inline-block; width: 18px; height: 18px; margin-right: 6px; border: 2px solid var(--coast); border-radius: var(--r-pill); }
+.marks i.on { background: var(--coast); }
+.plan-charts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gap); align-items: start; }
+.rows .row { cursor: pointer; }
+.rows .row:focus-visible { outline: none; }
+.rows .hit { fill: transparent; }
+.rows .row.on .hit { fill: var(--accent-soft); }
+.rows .row:focus-visible .hit { stroke: var(--accent); stroke-width: 2; }
+.rows .track { stroke: var(--rule); stroke-width: 1; }
+.rows .fill { fill: var(--coast); }
+.rows .row.on .fill { fill: var(--accent); }
+.rows .label, .rows .value { fill: var(--ink-soft); }
+.rows .row.on .label { font-weight: 700; fill: var(--ink); }
+.rows .best { font-weight: 650; fill: var(--ink); }
+.cross { max-width: 36rem; }
+.cross .sky { fill: var(--map-bg); }
+.cross .damp { fill: var(--coast); fill-opacity: 0.14; }
+.cross .cloud-edge { fill: var(--muted); stroke: var(--muted); stroke-width: 3; }
+.cross .cloud-fill { fill: var(--panel); }
+.cross .land { fill: var(--land); }
+.cross .sea { fill: var(--coast); fill-opacity: 0.4; }
+.cross .lid { stroke: var(--accent); stroke-width: 2; stroke-dasharray: 6 4; }
+.cross .sun { fill: var(--accent); }
+.cross .sun-ray { stroke: var(--accent); stroke-width: 2.5; stroke-linecap: round; }
+.cross .clear-arrow { stroke: var(--ink); stroke-width: 2; }
+.cross .arrow-head { fill: var(--ink); }
+.cross .fig-label { font: 600 15px var(--font-sans); fill: var(--ink); paint-order: stroke; stroke: var(--halo); stroke-width: 4; stroke-linejoin: round; }
+
 /* Write-up */
 .writeup { margin: 36px 0 0; padding-top: 24px; border-top: 1px solid var(--rule); max-width: var(--measure); }
 .writeup h2 { font-size: 1.5rem; }
@@ -213,7 +269,7 @@ footer { margin-top: 36px; padding-top: 16px; border-top: 1px solid var(--rule);
 footer p { margin: 0 0 4px; max-width: 96ch; }
 
 @media (max-width: 900px) {
-  .views { grid-template-columns: minmax(0, 1fr); }
+  .views, .plan-charts { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 640px) {
   body { padding: 20px 14px 20px; }
@@ -222,6 +278,8 @@ footer p { margin: 0 0 4px; max-width: 96ch; }
   #hour-out { font-size: 1.15rem; }
   #map .place-label { font-size: 28px; }                      /* the map is drawn 1010 units wide, so text shrinks with it */
   #line text { font-size: 14px; }
+  .heat-pair { grid-template-columns: minmax(0, 1fr); }
+  .heat text, .rows text { font-size: 13px; }                 /* the drawings are 340 to 412 units wide, so text shrinks with them */
 }
 /* Very narrow (a 320 px phone, or 400% zoom): the slider gets its own full-width row, and the years may wrap. */
 @media (max-width: 400px) {
@@ -239,7 +297,7 @@ html.bar-static .timebar { position: static; }
 /* Windows high contrast: the map, legend and chart colours are the data, so they keep their own colours, and the
    picked year gets an outline because its white pill is removed. */
 @media (forced-colors: active) {
-  #map, #legend, #line { forced-color-adjust: none; }
+  #map, .scale, #line, .heat, #strip, .cross { forced-color-adjust: none; }
   .seg input:checked + span { outline: 2px solid Highlight; }
   #play { border: 1px solid ButtonText; }
   input[type="range"]::-webkit-slider-runnable-track { background: CanvasText; }
