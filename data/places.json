@@ -1,0 +1,17 @@
+{
+  "places": {
+    "Oceanside": [33.195, -117.379],
+    "Encinitas": [33.037, -117.292],
+    "UC San Diego": [32.880, -117.234],
+    "Pacific Beach": [32.797, -117.254],
+    "Downtown": [32.716, -117.161],
+    "Imperial Beach": [32.584, -117.113],
+    "Escondido": [33.119, -117.086],
+    "El Cajon": [32.795, -116.962],
+    "Ramona": [33.042, -116.868],
+    "Alpine": [32.835, -116.766],
+    "Julian": [33.079, -116.602]
+  },
+  "coastal": ["Oceanside", "Encinitas", "UC San Diego", "Pacific Beach", "Imperial Beach"],
+  "inland": ["Escondido", "El Cajon", "Ramona"]
+}

@@ -20,6 +20,14 @@ NOAA GOES-18 ABI Level 2 Clear Sky Mask (ABI-L2-ACMC, Pacific US sector), from t
   hour from 8 AM to 4 PM Pacific Daylight Time, pooled and per year. It also marks 21 cells that read far cloudier
   than their neighbours for several hours of the day; they are drawn in amber and left out of every number.
 - `data/coast.json` is the Natural Earth 10 m coastline clipped to the map.
+- `data/raw-year/acm_year_<year>.npz` are the same cubes for all twelve months, UTC hours 13 to 24 (24 is 00 UTC of
+  the next day, so that 4 PM exists in winter). The `fetch-clear-sky-year` workflow builds them as run artifacts:
+  `python scripts/fetch_acm.py --year 2023 --from-month 1 --to-month 12 --last-hour 24 --out acm_year_2023.npz`.
+- `scripts/export_year.py` turns them into `data/year.bin` (share of days cloudy for every month, hour from 8 AM to
+  4 PM Pacific local time, and grid cell, one byte each) and `data/year.json` (grid, day counts and a day-by-day
+  series for the coast, the inland valleys and the whole county). It uses the same grid and the same 21 left-out
+  cells as `data/cloud.json`.
+- `data/places.json` holds the named places and which of them count as coastal and inland.
 
 The mask counts any cloud, not only the marine layer.
 
@@ -30,6 +38,7 @@ It is a static page: serve the folder (`python3 -m http.server`) and open it.
 ```
 pnpm install      # Playwright, for the browser test only
 pnpm data         # rebuild data/cloud.json from data/raw (needs uv)
+pnpm data:year    # rebuild data/year.bin and data/year.json from data/raw-year (needs uv)
 pnpm test         # browser test against the local files
 MAY_GRAY_URL=https://arnavgoel03.github.io/may-gray/ pnpm test   # same test against the published page
 ```
