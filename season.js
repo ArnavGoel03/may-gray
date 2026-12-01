@@ -1,16 +1,16 @@
 // Section 2: two heat maps of the share of days cloudy, month by hour, for the chosen place and for the coastal average.
 /* global d3 */
-import { $, binColor, hourLabel, pct, state, onPick, showTip, hideTip, drawLegend } from "./app.js";
-import { meta, cloudy, coastCloudy, monthName, monthShort, setPlan, argBest, placeName, NO_READING } from "./year.js";
+import { $, binColor, hourLabel, pct, state, onPick, showTip, hideTip, drawLegend, addHatch, setText, setLive } from "./app.js";
+import { meta, cloudy, coastCloudy, monthName, monthShort, setPlan, argBest, placeName, STORY, NO_READING } from "./year.js";
 
 // Heat map drawing, in SVG units: the left margin holds the hour labels, the top margin the bracket over the cloudiest
 // months, the bottom margin the month names and the marker under the clearest month.
 const CELL = { w: 30, h: 20 };
 const MARGIN = { top: 36, right: 8, bottom: 52, left: 46 };
-const MAY = 5, JUNE = 6;  // the pair the bracket names May Gray and June Gloom, only when the data says they are the cloudiest
 const BRACKET = "May Gray and June Gloom";
 const EDGE = 3;           // an annotation label keeps this far from the edge of its chart
-const COAST_TITLE = "Coastal average";
+const TIP = "heat";  // this section's claim on the shared tooltip
+const COAST_TITLE = "Coastal average";  // the coastal panel's title, written into the page by buildSeason
 
 const panels = [
   { id: "heat-place", named: true, read: (m, h) => cloudy(m, h, state.pick), bracket: false },
@@ -31,6 +31,7 @@ export function buildSeason() {
     const svg = d3.select(`#${p.id}`).attr("viewBox", `0 0 ${w} ${h}`);
     p.w = w;
     svg.selectAll("*").remove();
+    addHatch(svg, `hatch-${p.id}`);
     svg.append("g").selectAll("text").data(hours).join("text").attr("class", "axis")
       .attr("x", MARGIN.left - 6).attr("y", (hr) => y(hr) + CELL.h / 2).attr("dy", "0.32em").attr("text-anchor", "end").text(hourLabel);
     svg.append("g").selectAll("text").data(months).join("text").attr("class", "axis")
@@ -47,9 +48,10 @@ export function buildSeason() {
     p.cursor = svg.append("rect").attr("class", "cursor").attr("width", CELL.w).attr("height", CELL.h).attr("visibility", "hidden");
     p.notes = svg.append("g").attr("class", "notes");
   }
+  $("heat-coast-title").textContent = COAST_TITLE;
   d3.select("#season-scale").call(drawLegend);
   onPick(update);
-  addEventListener("scroll", hideTip, { passive: true });
+  addEventListener("scroll", () => hideTip(TIP), { passive: true });
   update();
 }
 
@@ -58,7 +60,7 @@ function update() {
   for (const p of panels) {
     p.vals = months.map((m) => hours.map((hr) => p.read(m, hr)));
     p.avg = p.vals.map((row) => d3.mean(row) ?? NaN);
-    p.cells.attr("fill", ([m, hr]) => { const v = cellValue(p, m, hr); return Number.isNaN(v) ? null : binColor(v); })
+    p.cells.attr("fill", ([m, hr]) => { const v = cellValue(p, m, hr); return Number.isNaN(v) ? `url(#hatch-${p.id})` : binColor(v); })
       .classed("none", ([m, hr]) => Number.isNaN(cellValue(p, m, hr)))
       .attr("aria-label", ([m, hr]) => cellText(p, m, hr));
     d3.select(`#${p.id}`).attr("aria-label",
@@ -82,7 +84,7 @@ function annotate(p) {
   const low = argBest(p.avg, -1);
   if (p.bracket && top >= 0) {
     const a = months[top], b = months[top + 1];
-    const label = a === MAY && b === JUNE ? BRACKET : `${monthName(a)} and ${monthName(b)}`;
+    const label = a === STORY.bandMonths[0] && b === STORY.bandMonths[1] ? BRACKET : `${monthName(a)} and ${monthName(b)}`;
     const yb = MARGIN.top - 10;
     p.notes.append("path").attr("class", "bracket").attr("d", `M${x(a) + 2},${yb + 5}V${yb}H${x(b) + CELL.w - 2}V${yb + 5}`);
     place(p.notes.append("text").attr("class", "note").attr("y", yb - 6).text(label), (x(a) + x(b) + CELL.w) / 2, p.w);
@@ -108,13 +110,15 @@ function read(p, m, hr, event) {
   const byKey = event.type === "focus";
   p.cursor.attr("x", x(m)).attr("y", y(hr)).attr("visibility", "visible").classed("focus", byKey);
   const r = event.currentTarget.getBoundingClientRect();
-  showTip(p.named ? placeName() : COAST_TITLE, shown.reading, byKey ? r.left : event.clientX, byKey ? r.bottom : event.clientY);
+  showTip(p.named ? placeName() : COAST_TITLE, shown.reading, byKey ? r.left : event.clientX, byKey ? r.bottom : event.clientY, TIP);
+  setLive($("season-caption"), false);  // a reading follows every key press and pointer move: it is not announced
   caption();
 }
 function clearReading() {
   shown.reading = null;
   for (const p of panels) p.cursor.attr("visibility", "hidden");
-  hideTip();
+  hideTip(TIP);
+  setLive($("season-caption"), true);
   caption();
 }
 function caption() {
@@ -126,7 +130,7 @@ function caption() {
     ? `There is no reading for ${place} at ${hourLabel(hr)}.`
     : `At ${hourLabel(hr)}, ${place} was cloudy on ${pct(vals[hi])} of days in ${monthName(months[hi])} and ${pct(vals[lo])} in ${monthName(months[lo])}. `
       + `The coast: ${pct(c.vals[hi][k])} and ${pct(c.vals[lo][k])}.`;
-  $("season-caption").textContent = shown.reading ? `${main} ${shown.reading}.` : main;
+  setText($("season-caption"), shown.reading ? `${main} ${shown.reading}.` : main);
 }
 
 /** Roving focus: one square per map is in the tab order, and the arrow keys move it. */

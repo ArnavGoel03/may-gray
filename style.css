@@ -16,6 +16,7 @@
   --cloud-0: hsl(44 52% 93%);
   --cloud-100: hsl(215 18% 26%);
   --masked: hsl(220 9% 46%);            /* the hatch lines of cells left out of every number; neutral, so it never reads as the orange pick */
+  --band: hsl(18 70% 87%);              /* the May and June band behind the daily strip: clearly tinted, still lighter than any bar */
   --land: hsl(36 22% 82%);              /* land in the marine layer figure */
   --map-bg: hsl(220 15% 92%);
   --halo: hsl(0 0% 100%);
@@ -142,7 +143,7 @@ svg { display: block; width: 100%; height: auto; }
 /* Map */
 #map { background: var(--map-bg); border-radius: calc(var(--r-lg) - var(--pad) + var(--r-sm)); cursor: crosshair; touch-action: manipulation; }
 #map .cells { shape-rendering: crispEdges; }  /* no anti-aliased seams between neighbouring cells */
-#map .masked, .none { fill: url(#hatch); }  /* a diagonal hatch, drawn by the pattern in the map's defs */
+#map .masked { fill: url(#hatch); }  /* a diagonal hatch, drawn by the pattern in the map's defs; other charts add their own */
 .hatch-bg { fill: var(--map-bg); }
 .hatch-line { stroke: var(--masked); stroke-width: 1.1; }
 #map .coast-halo { fill: none; stroke: var(--halo); stroke-width: 3.2; stroke-opacity: 0.55; stroke-linejoin: round; }
@@ -218,12 +219,12 @@ select {
 .heat text.note, #strip text.note { font-weight: 600; fill: var(--ink-soft); }
 .heat .cells rect { stroke: var(--panel); stroke-width: 1; cursor: pointer; }
 .heat .cells rect:focus-visible { outline: none; }
-.heat .bracket { fill: none; stroke: var(--ink-soft); stroke-width: 1.5; stroke-linejoin: round; }
+.heat .bracket, #strip .bracket { fill: none; stroke: var(--ink-soft); stroke-width: 1.5; stroke-linejoin: round; }
 .heat .marker { fill: var(--ink-soft); }
 .cursor { fill: none; stroke: var(--ink); stroke-width: 2; pointer-events: none; }
 .cursor.focus { stroke: var(--accent); stroke-width: 3; }  /* the keyboard's square is ringed in the focus colour */
 #strip { cursor: crosshair; }
-#strip .band { fill: var(--accent-soft); }
+#strip .band { fill: var(--band); }
 #strip .day { shape-rendering: crispEdges; }
 #strip .tick { stroke: var(--muted); }
 #strip .marker { stroke: var(--ink); stroke-width: 1.5; }

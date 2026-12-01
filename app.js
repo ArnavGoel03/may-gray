@@ -30,7 +30,7 @@ const BOX = 1;
 const LINE = { w: 460, h: 330, top: 14, right: 118, bottom: 34, left: 48 };
 const LEGEND = { w: 260, h: 46, bar: 10 };
 const BINS = 10;          // the cloud ramp is stepped, not continuous: ten bins of 10 points each, so a colour reads as a range
-const HATCH = 4;          // spacing of the diagonal hatch, in SVG units
+const HATCH = 4, HATCH_LINE = 1.1;  // spacing and line width of the diagonal hatch, in screen px, so it looks the same in every chart
 const MID = 50;           // the legend's tick for "half of days"
 export const YEAR_FAILED = "The full-year data could not be loaded. Reload to try again.";
 
@@ -224,11 +224,7 @@ function buildMap(coast) {
   cellH = cellW / Math.cos((MID_LAT * Math.PI) / 180);
   mapH = cellH * data.nlat;
   const svg = d3.select("#map").attr("viewBox", `0 0 ${MAP_W} ${mapH}`);
-  // The hatch for cells left out of every number; the year charts use it for "no value" too. Colours are in style.css.
-  const hatch = svg.append("defs").append("pattern").attr("id", "hatch").attr("width", HATCH).attr("height", HATCH)
-    .attr("patternUnits", "userSpaceOnUse").attr("patternTransform", "rotate(45)");
-  hatch.append("rect").attr("class", "hatch-bg").attr("width", HATCH).attr("height", HATCH);
-  hatch.append("line").attr("class", "hatch-line").attr("x1", HATCH / 2).attr("x2", HATCH / 2).attr("y1", 0).attr("y2", HATCH);
+  addHatch(svg, "hatch");  // for the cells left out of every number
   const cells = d3.range(data.nlat * data.nlon);
   // Row 0 is the southernmost latitude, so rows are drawn from the bottom up.
   svg.append("g").attr("class", "cells").selectAll("rect").data(cells).join("rect")
@@ -338,8 +334,36 @@ function drawTip() {
     : `Cloudy on ${pct(v)} of days at ${hourLabel(data.hours[state.hour])}.`;
   showTip(where, what, t.x, t.y);
 }
+/** Adds the hatch pattern for "no value" to a chart, sized in screen px: each chart is drawn at its own scale. */
+export function addHatch(svg, id) {
+  const node = svg.node();
+  const pat = svg.append("defs").append("pattern").attr("id", id).attr("patternUnits", "userSpaceOnUse").attr("patternTransform", "rotate(45)");
+  pat.append("rect").attr("class", "hatch-bg");
+  pat.append("line").attr("class", "hatch-line");
+  const fit = () => {
+    const scale = node.clientWidth / node.viewBox.baseVal.width;
+    if (!scale) return;
+    const size = HATCH / scale;
+    pat.attr("width", size).attr("height", size);
+    pat.select("rect").attr("width", size).attr("height", size);
+    pat.select("line").attr("x1", size / 2).attr("x2", size / 2).attr("y1", 0).attr("y2", size).attr("stroke-width", HATCH_LINE / scale);
+  };
+  hatchObservers.get(node)?.disconnect();  // a chart that redraws (the strip) adds its pattern again
+  hatchObservers.set(node, new ResizeObserver(fit));
+  hatchObservers.get(node).observe(node);
+  fit();
+}
+const hatchObservers = new WeakMap();
+
+/** Writes a caption only when its words change, so a screen reader is not read the same sentence again. */
+export function setText(el, text) { if (el.textContent !== text) el.textContent = text; }
+export const setLive = (el, on) => el.setAttribute("aria-live", on ? "polite" : "off");
+
+// Whoever showed the tooltip last owns it, so one section never hides a reading that another one is showing.
+let tipOwner = "map";
 /** The shared tooltip: a bold title and a reading, kept inside the window by flipping to the other side of (x, y). */
-export function showTip(title, text, x, y) {
+export function showTip(title, text, x, y, owner = "map") {
+  tipOwner = owner;
   const tip = $("tip");
   tip.replaceChildren(Object.assign(document.createElement("b"), { textContent: title }), text);
   tip.hidden = false;
@@ -349,7 +373,8 @@ export function showTip(title, text, x, y) {
   tip.style.left = `${Math.max(4, left)}px`;
   tip.style.top = `${Math.max(4, top)}px`;
 }
-export function hideTip() {
+export function hideTip(owner = "map") {
+  if (owner !== tipOwner) return;
   state.tip = null;
   $("tip").hidden = true;
   d3.select("#map .hover").attr("visibility", "hidden");
@@ -480,4 +505,5 @@ function render() {
   drawTip();
 }
 /** Chart end labels have little room: a picked cell is labelled by its role, a place by its name. */
-export function shortName(name) { return state.pick.name ? name : "Picked cell"; }
+export const PICKED = "Picked cell";  // what a map cell with no name is called
+export function shortName(name) { return state.pick.name ? name : PICKED; }

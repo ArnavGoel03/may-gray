@@ -18,22 +18,23 @@
     <noscript><style>#status, .pending, .year-status { display: none; }</style><p class="status error">This page draws its map and chart with JavaScript, which is turned off in this browser.</p></noscript>
   </header>
 
-  <!-- the hour row stays pinned while scrolling, so the map can be watched while the slider moves -->
-  <section class="timebar pending" id="timebar" aria-label="Hour and year">  <!-- invisible until app.js has loaded the data; its space is kept so nothing jumps -->
-    <!-- for="hour": without it the label would name the output, which comes first; the output is hidden from assistive tech
-         because the slider's aria-valuetext already says the hour, and as an implicit live region it would talk every Play step -->
-    <label class="hour-ctl" for="hour"><span class="vh">Hour of day </span><output id="hour-out" for="hour" aria-hidden="true"></output>
-      <input type="range" id="hour" min="0" max="8" step="1" value="0" />
-    </label>
-    <div class="hour-ticks" id="hour-ticks" aria-hidden="true"></div>  <!-- tick labels under the slider, filled by app.js -->
-    <button id="play" type="button">Play</button>
-    <fieldset class="years">
-      <legend class="vh">Years</legend>
-      <div class="seg" id="year-radios"></div>  <!-- one option per year in the data, filled by app.js -->
-    </fieldset>
-  </section>
-
   <main>
+    <div class="pin-scope">  <!-- the hour bar is pinned only while this wrapper, section 1, is on screen -->
+    <!-- the hour row stays pinned while scrolling, so the map can be watched while the slider moves -->
+    <section class="timebar pending" id="timebar" aria-label="Hour and year">  <!-- invisible until app.js has loaded the data; its space is kept so nothing jumps -->
+      <!-- for="hour": without it the label would name the output, which comes first; the output is hidden from assistive tech
+           because the slider's aria-valuetext already says the hour, and as an implicit live region it would talk every Play step -->
+      <label class="hour-ctl" for="hour"><span class="vh">Hour of day </span><output id="hour-out" for="hour" aria-hidden="true"></output>
+        <input type="range" id="hour" min="0" max="8" step="1" value="0" />
+      </label>
+      <div class="hour-ticks" id="hour-ticks" aria-hidden="true"></div>  <!-- tick labels under the slider, filled by app.js -->
+      <button id="play" type="button">Play</button>
+      <fieldset class="years">
+        <legend class="vh">Years</legend>
+        <div class="seg" id="year-radios"></div>  <!-- one option per year in the data, filled by app.js -->
+      </fieldset>
+    </section>
+
     <section class="step" aria-labelledby="s1">
       <h2 id="s1"><span class="num">1</span> Watch the gray pull back to the coast</h2>
       <div class="views pending" id="views">  <!-- invisible until app.js has loaded the data; its space is kept so nothing jumps -->
@@ -52,6 +53,7 @@
         </figure>
       </div>
     </section>
+    </div>
 
     <section class="step" aria-labelledby="s2">
       <h2 id="s2"><span class="num">2</span> The gray has a season</h2>
@@ -62,7 +64,7 @@
         <figure>
           <div class="heat-pair">
             <div class="panel"><h3 id="heat-place-title"></h3><svg id="heat-place" class="heat" role="group" aria-label="Heat map for the chosen place"></svg></div>
-            <div class="panel"><h3>Coastal average</h3><svg id="heat-coast" class="heat" role="group" aria-label="Heat map for the coastal average"></svg></div>
+            <div class="panel"><h3 id="heat-coast-title"></h3><svg id="heat-coast" class="heat" role="group" aria-label="Heat map for the coastal average"></svg></div>
           </div>
           <svg id="season-scale" class="scale" aria-hidden="true"></svg>
           <figcaption id="season-caption" aria-live="polite"></figcaption>
@@ -81,7 +83,10 @@
             <div class="seg" id="series-radios"></div>  <!-- Coast, Inland valleys, Whole county; filled by daily.js -->
           </fieldset>
           <svg id="strip" role="group" tabindex="0" aria-label="Daily share of the day cloudy, one bar per day"></svg>
-          <svg id="strip-scale" class="scale" aria-hidden="true"></svg>
+          <div class="legend">
+            <svg id="strip-scale" class="scale" aria-hidden="true"></svg>
+            <span class="key" id="strip-none-key" hidden><i class="swatch masked"></i> no scans that day</span>
+          </div>
           <figcaption id="strip-caption" aria-live="polite"></figcaption>
         </figure>
       </div>
@@ -134,9 +139,9 @@
           <p class="plan-detail" id="plan-detail"></p>
         </figure>
         <div class="plan-charts">
-          <figure><h3>By hour</h3><svg id="plan-by-hour" class="rows" role="group" aria-label="Share of days clear by hour of day. Each row is a button that sets the hour."></svg><figcaption id="plan-by-hour-caption" aria-live="polite"></figcaption></figure>
-          <figure><h3>By place</h3><svg id="plan-by-place" class="rows" role="group" aria-label="Share of days clear at each named place, clearest first. Each row is a button that sets the place."></svg><figcaption id="plan-by-place-caption" aria-live="polite"></figcaption></figure>
-          <figure><h3>By month</h3><svg id="plan-by-month" class="rows" role="group" aria-label="Share of days clear by month. Each row is a button that sets the month."></svg><figcaption id="plan-by-month-caption" aria-live="polite"></figcaption></figure>
+          <figure><h3>By hour</h3><svg id="plan-by-hour" class="rows" role="group" aria-label="Share of days clear by hour of day. Each row is a button that sets the hour."></svg><figcaption id="plan-by-hour-caption"></figcaption></figure>
+          <figure><h3>By place</h3><svg id="plan-by-place" class="rows" role="group" aria-label="Share of days clear at each named place, clearest first. Each row is a button that sets the place."></svg><figcaption id="plan-by-place-caption"></figcaption></figure>
+          <figure><h3>By month</h3><svg id="plan-by-month" class="rows" role="group" aria-label="Share of days clear by month. Each row is a button that sets the month."></svg><figcaption id="plan-by-month-caption"></figcaption></figure>
         </div>
       </div>
     </section>

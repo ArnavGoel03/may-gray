@@ -23,12 +23,11 @@ const YJ = JSON.parse(await readFile(join(ROOT, "data", "year.json"), "utf8"));
 const PL = JSON.parse(await readFile(join(ROOT, "data", "places.json"), "utf8"));
 const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const HOUR_NAMES = Object.fromEntries(YJ.hours.map((h) => [h, h === 12 ? "noon" : `${h % 12 || 12} ${h < 12 ? "AM" : "PM"}`]));
-const HILARY_INDEX = 231;  // 20 August 2023 is the 232nd day of the series
 const FULL_YEAR_FAILED = "The full-year data could not be loaded. Reload to try again.";
 const mean = (xs) => xs.reduce((a, b) => a + b, 0) / xs.length;
 const rnd = Math.round;
 /** Cloudy share (percent) of one place: the 3 x 3 box around its grid cell, months 1 to 12, hours 8 to 16. */
-function boxCloudy(place, month, hour) {
+function boxRaw(place, month, hour) {
   const [lat, lon] = PL.places[place];
   const ci = rnd((lat - YJ.lat0) / YJ.step), cj = rnd((lon - YJ.lon0) / YJ.step), vals = [];
   const base = ((month - 1) * YJ.hours.length + (hour - YJ.hours[0])) * YJ.nlat * YJ.nlon;
@@ -37,12 +36,18 @@ function boxCloudy(place, month, hour) {
   }
   return vals.length ? mean(vals) : NaN;
 }
-const coastCloudy = (m, h) => mean(PL.coastal.map((n) => boxCloudy(n, m, h)));
+// The page rounds the cloudy share once and takes clear as 100 minus it, so these are whole numbers too.
+const boxCloudy = (place, month, hour) => rnd(boxRaw(place, month, hour));
+const coastCloudy = (m, h) => rnd(mean(PL.coastal.map((n) => boxRaw(n, m, h))));
 const range = (a, b) => Array.from({ length: b - a + 1 }, (_, k) => a + k);
 const MONTHS_1 = range(1, 12);
 const argmax = (xs) => xs.reduce((b, v, k) => (v > xs[b] ? k : b), 0);
 const argmin = (xs) => xs.reduce((b, v, k) => (v < xs[b] ? k : b), 0);
-const dayDate = (k) => new Date(Date.UTC(2023, 0, 1) + k * 864e5);
+const DAY_MS = 864e5;
+const dayDate = (k) => new Date(Date.parse(YJ.daily.start) + k * DAY_MS);
+const dayIndex = (y, m, d) => rnd((Date.UTC(y, m - 1, d) - Date.parse(YJ.daily.start)) / DAY_MS);  // m is 1 to 12
+const HILARY_INDEX = dayIndex(2023, 8, 20);
+const windowLength = (y) => range(0, YJ.daily.n - 1).filter((k) => dayDate(k).getUTCFullYear() === y && [4, 5].includes(dayDate(k).getUTCMonth())).length;
 const dayName = (k) => `${dayDate(k).getUTCDate()} ${MONTH_NAMES[dayDate(k).getUTCMonth()]} ${dayDate(k).getUTCFullYear()}`;
 const failures = [];
 const check = (name, ok, detail = "") => { if (!ok) failures.push(`${name}${detail ? `: ${detail}` : ""}`); };
@@ -390,6 +395,11 @@ try {
   const legend = await yr.$$eval("#legend rect", (rs) => rs.map((r) => [+r.getAttribute("x"), +r.getAttribute("width")]));
   const mid = +(await yr.locator("#legend .tick.mid").getAttribute("x1"));
   check("legend has a tick at 50%", (await yr.locator("#legend .tick.mid").count()) === 1 && Math.abs(mid - (legend[0][0] + legend[9][0] + legend[9][1]) / 2) < 0.5, String(mid));
+  // the hatch is sized in screen px: the same stripe in the map, the heat maps and the strip (4 px apart)
+  const stripe = (id) => yr.$eval(id, (svg) => { const p = svg.querySelector("pattern"); return +p.getAttribute("width") * svg.clientWidth / svg.viewBox.baseVal.width; });
+  for (const id of ["#map", "#heat-place", "#strip"]) { const px = await stripe(id); check(`hatch is 4 px apart in ${id}`, Math.abs(px - 4) < 0.15, `${px}`); }
+  check("planner captions are not live regions and the headline is", (await yr.locator("#plan-by-hour-caption, #plan-by-place-caption, #plan-by-month-caption").evaluateAll((els) => els.every((e) => !e.hasAttribute("aria-live"))))
+    && (await yr.locator("#plan-head").getAttribute("aria-live")) === "polite");
   check("left-out cells are hatched", (await yr.locator("#map .cells rect.masked").first().evaluate((r) => getComputedStyle(r).fill)).includes("#hatch"));
 
   // Section 2: the heat maps
@@ -418,7 +428,14 @@ try {
   await cellAt("heat-place", 6, 8).hover();
   check("hovering a square shows its tooltip", (await yr.locator("#tip").isVisible()) && (await text("#tip")).includes(`June, 8 AM: cloudy on ${rnd(boxCloudy("El Cajon", 6, 8))}% of days`), await text("#tip"));
   check("hovering a square puts its reading in the caption", (await text("#season-caption")).includes(`June, 8 AM: cloudy on ${rnd(boxCloudy("El Cajon", 6, 8))}% of days`));
+  check("a hover reading is not announced", (await yr.locator("#season-caption").getAttribute("aria-live")) === "off");
+  const writes = (sel) => yr.evaluate((s) => { window.__w = 0; new MutationObserver((l) => { window.__w += l.length; }).observe(document.querySelector(s), { childList: true, characterData: true, subtree: true }); }, sel);
+  await writes("#season-caption");
+  const hbx = await cellAt("heat-place", 6, 8).boundingBox();
+  for (const dx of [0.3, 0.6, 0.9, 1.2]) await yr.mouse.move(hbx.x + hbx.width / 2 + dx, hbx.y + hbx.height / 2);
+  check("the caption is not rewritten while the pointer stays on one square", (await yr.evaluate(() => window.__w)) === 0, `${await yr.evaluate(() => window.__w)} writes`);
   await yr.mouse.move(2, 2);
+  check("announcing is back on once the pointer leaves", (await yr.locator("#season-caption").getAttribute("aria-live")) === "polite");
   await yr.locator("#heat-place .cells rect[tabindex='0']").focus();
   check("focus reads the first square", (await text("#season-caption")).includes(`January, 8 AM: cloudy on ${rnd(boxCloudy("El Cajon", 1, 8))}% of days`));
   await yr.keyboard.press("ArrowRight");
@@ -449,20 +466,24 @@ try {
   const hb = await dayBox(HILARY_INDEX);
   check("the marker sits on 20 August 2023", Math.abs(markX - (hb.x + hb.width / 2)) < 1.5, `${markX} vs ${hb.x + hb.width / 2}`);
   const bands = await yr.$$eval("#strip rect.band", (rs) => rs.map((r) => [r.getBoundingClientRect().x, r.getBoundingClientRect().right]));
-  const may1 = await dayBox(120), jul1 = await dayBox(181);
+  const may1 = await dayBox(dayIndex(2023, 5, 1)), jul1 = await dayBox(dayIndex(2023, 7, 1));
   check("a band behind May and June in each year", bands.length === 3 && Math.abs(bands[0][0] - may1.x) < 1 && Math.abs(bands[0][1] - jul1.x) < 1, JSON.stringify(bands[0]));
+  const bracket = await yr.$eval("#strip .bracket", (p) => { const r = p.getBoundingClientRect(); return [r.left, r.right]; }).catch(() => null);
+  check("a bracket spans the May and June band", bracket !== null && Math.abs(bracket[0] - bands[0][0]) < 1.5 && Math.abs(bracket[1] - bands[0][1]) < 1.5, JSON.stringify(bracket));
+  const noneDays = (series) => YJ.daily[series].some((v) => v === YJ.noValue);
+  check("the key for hatched days shows only when the series has them", (await yr.locator("#strip-none-key").isVisible()) === noneDays("coast") && (await text("#strip-none-key")) === "no scans that day", String(noneDays("coast")));
   check("the band is labelled", (await yr.locator("#strip text.note", { hasText: /^May and June$/ }).count()) === 1);
   const noteBoxes = await yr.$$eval("#strip text.note", (ts) => ts.map((t) => { const r = t.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; }));
   check("strip labels do not overlap", noteBoxes.every((a, i) => noteBoxes.every((b, j) => j <= i || a[2] <= b[0] || b[2] <= a[0] || a[3] <= b[1] || b[3] <= a[1])), JSON.stringify(noteBoxes));
   const daysIn = (series, y) => range(0, YJ.daily.n - 1).filter((k) => dayDate(k).getUTCFullYear() === y && [4, 5].includes(dayDate(k).getUTCMonth()) && YJ.daily[series][k] !== YJ.noValue && YJ.daily[series][k] > 50).length;
-  const stripCaption = (series, name) => `In May and June, the ${name} was more than half cloudy on ${daysIn(series, 2023)} of 61 days in 2023, ${daysIn(series, 2024)} in 2024 and ${daysIn(series, 2025)} in 2025.`;
+  const stripCaption = (series, name) => `In May and June, the ${name} was more than half cloudy on ${daysIn(series, 2023)} of ${windowLength(2023)} days in 2023, ${daysIn(series, 2024)} in 2024 and ${daysIn(series, 2025)} in 2025.`;
   check("strip caption for the coast", (await text("#strip-caption")) === stripCaption("coast", "coast"), await text("#strip-caption"));
   await yr.locator("#strip").focus();
   check("focus reads the first day", (await text("#strip-caption")).endsWith(`1 January 2023: cloudy for ${YJ.daily.coast[0]}% of the day.`), await text("#strip-caption"));
   await yr.keyboard.press("ArrowRight");
   check("Right moves one day", (await text("#strip-caption")).endsWith(`2 January 2023: cloudy for ${YJ.daily.coast[1]}% of the day.`));
   await yr.keyboard.press("PageDown");
-  check("Page Down moves one month", (await text("#strip-caption")).endsWith(`2 February 2023: cloudy for ${YJ.daily.coast[32]}% of the day.`), await text("#strip-caption"));
+  check("Page Down moves one month", (await text("#strip-caption")).endsWith(`2 February 2023: cloudy for ${YJ.daily.coast[dayIndex(2023, 2, 2)]}% of the day.`), await text("#strip-caption"));
   await yr.keyboard.press("End");
   check("End goes to the last day", (await text("#strip-caption")).includes(`31 December 2025: cloudy for ${YJ.daily.coast[YJ.daily.n - 1]}% of the day`), await text("#strip-caption"));
   await yr.keyboard.press("Home");
@@ -473,6 +494,20 @@ try {
   const hb2 = await dayBox(HILARY_INDEX);
   await yr.mouse.move(hb2.x + hb2.width / 2, hb2.y + hb2.height / 2);
   check("hovering a day reads it", (await text("#strip-caption")).includes(`20 August 2023: cloudy for ${YJ.daily.coast[HILARY_INDEX]}% of the day`) && (await yr.locator("#tip").isVisible()), await text("#strip-caption"));
+  check("a day reading is not announced", (await yr.locator("#strip-caption").getAttribute("aria-live")) === "off");
+  await writes("#strip-caption");
+  for (const dx of [0.1, 0.2, 0.3]) await yr.mouse.move(hb2.x + hb2.width / 2 + dx, hb2.y + hb2.height / 2);
+  check("the strip caption is not rewritten while the pointer stays on one day", (await yr.evaluate(() => window.__w)) === 0, `${await yr.evaluate(() => window.__w)} writes`);
+  await yr.mouse.click(hb2.x + hb2.width / 2, hb2.y + hb2.height / 2);
+  await yr.mouse.move(2, 2);
+  check("a mouse click on the strip leaves no day reading behind", !(await text("#strip-caption")).includes("1 January 2023"), await text("#strip-caption"));
+  await yr.keyboard.press("ArrowRight");
+  check("the first key after a click starts at the first day", (await text("#strip-caption")).includes("1 January 2023: cloudy for"), await text("#strip-caption"));
+  await yr.locator("#strip").evaluate((el) => el.blur());
+  for (const [label, series] of [["Inland valleys", "inland"], ["Whole county", "county"], ["Coast", "coast"]]) {
+    await yr.locator("#series-radios label", { hasText: label }).click();
+    check(`the no-scans key follows the ${series} series`, (await yr.locator("#strip-none-key").isVisible()) === noneDays(series), String(noneDays(series)));
+  }
   await yr.mouse.move(2, 2);
   await yr.locator("#series-radios label", { hasText: "Inland valleys" }).click();
   check("the series control changes the caption", (await text("#strip-caption")) === stripCaption("inland", "inland valleys"), await text("#strip-caption"));
@@ -510,6 +545,13 @@ try {
   await yr.locator("#plan-by-month .row").nth(2).focus();
   await yr.keyboard.press("Enter");
   check("a bar can be set from the keyboard", (await yr.locator("#plan-month").inputValue()) === "3");
+  check("the activated bar keeps keyboard focus after the chart redraws", await yr.evaluate(() => document.activeElement.closest("#plan-by-month") !== null && document.activeElement.textContent.startsWith("Mar")), await yr.evaluate(() => String(document.activeElement.id || document.activeElement.tagName)));
+  await yr.locator("#plan-by-place .row").nth(4).focus();
+  const placeKey = await yr.evaluate(() => document.activeElement.querySelector(".label").textContent);
+  await yr.keyboard.press("Enter");
+  check("a place row keeps focus when the rows are re-sorted", await yr.evaluate((n) => document.activeElement.closest("#plan-by-place") !== null && document.activeElement.querySelector(".label").textContent === n, placeKey));
+  const ring = await yr.$eval("#plan-by-hour .row .hit", (r) => { const v = r.ownerSVGElement.viewBox.baseVal; return { x: +r.getAttribute("x"), y: +r.getAttribute("y"), right: +r.getAttribute("x") + +r.getAttribute("width"), bottom: +r.getAttribute("y") + +r.getAttribute("height"), w: v.width }; });
+  check("the planner row's focus ring stays inside its row", ring.x >= 1 && ring.y >= 1 && ring.right <= ring.w - 1 && ring.bottom <= 21, JSON.stringify(ring));
 
   // Section 6: the takeaway
   const june8 = rnd((100 - coastCloudy(6, 8)) / 10);
@@ -517,6 +559,30 @@ try {
   const clearestM = argmin(MONTHS_1.map((m) => coastCloudy(m, 8)));
   check("takeaway numbers come from the data", (await text("#remember-text")).includes(`At 8 AM in June the coast was clear on about ${june8} of 10 days; by 10 AM ${valleys[0]} was clear on ${rnd(valleys[1] / 10)} of 10; in ${MONTH_NAMES[clearestM]} the coast itself was clear on ${rnd((100 - coastCloudy(clearestM + 1, 8)) / 10)} of 10 at 8 AM.`), await text("#remember-text"));
   for (const [n, id] of [[2, "s2"], [3, "s3"], [4, "s4"], [5, "s5"], [6, "s6"]]) await yr.locator(`section[aria-labelledby=${id}]`).screenshot({ path: join(SHOTS, `section-${n}-1440.png`) });
+  // the hour bar belongs to section 1: pinned while it is on screen, gone when the reader has scrolled past it
+  const barInView = () => yr.evaluate(() => { const r = document.getElementById("timebar").getBoundingClientRect(); return r.bottom > 0 && r.top < innerHeight; });
+  await yr.evaluate(() => window.scrollTo(0, document.getElementById("map").getBoundingClientRect().top + scrollY + 200));
+  const midTop = await yr.evaluate(() => document.getElementById("timebar").getBoundingClientRect().top);
+  check("the hour bar stays pinned inside section 1", (await barInView()) && midTop >= 0 && midTop < 40, `${midTop}`);
+  await yr.locator("#s5").scrollIntoViewIfNeeded();
+  check("the hour bar is gone once section 5 is on screen", !(await barInView()));
+  // a map reading survives the strip redrawing (a resize) and the year data loading
+  await yr.locator("#map").scrollIntoViewIfNeeded();
+  await yr.waitForTimeout(200);
+  const mb2 = await yr.locator("#map").boundingBox();
+  await yr.mouse.move(mb2.x + mb2.width * 0.5, mb2.y + mb2.height * 0.5);
+  const tipUp = await yr.locator("#tip").isVisible();
+  const narrow = await yr.addStyleTag({ content: "#strip { width: 700px; }" });  // the strip is below the map: it redraws, nothing above it moves
+  await yr.waitForTimeout(300);
+  check("a map reading is not wiped when the strip redraws", tipUp && (await yr.locator("#tip").isVisible()), `${tipUp}`);
+  await yr.mouse.move(2, 2);
+  await narrow.evaluate((el) => el.remove());
+  // the strip follows the window: at phone width it is redrawn at that width, with every bar and label inside
+  await yr.setViewportSize({ width: 390, height: 844 });
+  await yr.waitForTimeout(300);
+  const fit390 = await yr.$eval("#strip", (svg) => ({ vb: svg.viewBox.baseVal.width, w: svg.clientWidth }));
+  check("the strip redraws at the new width", Math.abs(fit390.vb - fit390.w) < 1 && (await yr.locator("#strip rect.day").count()) === YJ.daily.n, JSON.stringify(fit390));
+  check("strip labels stay inside after a resize", (await inside("#strip")).length === 0, (await inside("#strip")).join(", "));
   await yr.close();
 
   // The Hilary marker is drawn only when the county series backs the label
@@ -524,10 +590,12 @@ try {
   await noStorm.route("**/data/year.json", async (route) => {
     const j = JSON.parse(await (await route.fetch()).text());
     j.daily.county[HILARY_INDEX] = 50;
+    j.daily.coast = j.daily.coast.map((v) => (v === YJ.noValue ? 50 : v));  // a coast series with no gaps
     await route.fulfill({ contentType: "application/json", body: JSON.stringify(j) });
   });
   await noStorm.goto(baseURL, { waitUntil: "networkidle" });
   await noStorm.waitForSelector("#strip rect.day", { timeout: 10000 });
+  check("no key for hatched days when the series has none", await noStorm.locator("#strip-none-key").isHidden());
   check("no Hilary marker when the county series does not support it", (await noStorm.locator("#strip line.marker").count()) === 0 && (await noStorm.locator("#strip text", { hasText: "Hilary" }).count()) === 0);
   await noStorm.close();
 
@@ -547,6 +615,52 @@ try {
   check("a place with no scans says so", (await thin.locator("#plan-detail").textContent()) === "Not enough scans to say." && !(await thin.locator("#plan-head").textContent()).includes("clear on about"), await thin.locator("#plan-detail").textContent());
   check("squares with no value are hatched", (await thin.locator("#heat-place .cells rect.none").count()) === 108);
   await thin.close();
+
+  // year.json that does not add up is refused as a whole, with the failure line
+  for (const [name, edit] of [["a short daily series", (j) => j.daily.county.pop()], ["month day counts of the wrong length", (j) => j.monthDays.pop()]]) {
+    const bad = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+    await bad.route("**/data/year.json", async (route) => {
+      const j = JSON.parse(await (await route.fetch()).text());
+      edit(j);
+      await route.fulfill({ contentType: "application/json", body: JSON.stringify(j) });
+    });
+    await bad.goto(baseURL, { waitUntil: "networkidle" });
+    check(`year.json with ${name} shows the failure line`, await bad.waitForFunction((m) => [...document.querySelectorAll(".year-status")].every((e) => e.textContent === m), FULL_YEAR_FAILED, { timeout: 5000 }).then(() => true, () => false));
+    await bad.close();
+  }
+  /** The 3 x 3 box of grid cells around a place, as [i, j] pairs. */
+  const boxCells = (place) => {
+    const [lat, lon] = PL.places[place], ci = rnd((lat - YJ.lat0) / YJ.step), cj = rnd((lon - YJ.lon0) / YJ.step);
+    return [-1, 0, 1].flatMap((di) => [-1, 0, 1].map((dj) => [ci + di, cj + dj]));
+  };
+  const editBin = async (page, edit) => page.route("**/data/year.bin", async (route) => {
+    const bytes = new Uint8Array(await (await route.fetch()).body());
+    edit(bytes);
+    await route.fulfill({ contentType: "application/octet-stream", body: Buffer.from(bytes) });
+  });
+  const cellIndex = (month, hour, [i, j]) => ((month - 1) * YJ.hours.length + (hour - YJ.hours[0])) * YJ.nlat * YJ.nlon + i * YJ.nlon + j;
+  // no coastal reading at all: the takeaway has nothing to say, so the failure line shows and not "NaN"
+  const noCoast2 = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  await editBin(noCoast2, (bytes) => {
+    for (const n of PL.coastal) for (const c of boxCells(n)) for (const m of YJ.months) for (const h of YJ.hours) bytes[cellIndex(m, h, c)] = YJ.noValue;
+  });
+  await noCoast2.goto(baseURL, { waitUntil: "networkidle" });
+  check("a takeaway with no coastal readings shows the failure line", await noCoast2.waitForFunction((m) => [...document.querySelectorAll(".year-status")].every((e) => e.textContent === m), FULL_YEAR_FAILED, { timeout: 5000 }).then(() => true, () => false)
+    && !(await noCoast2.locator("#remember-text").textContent()).includes("NaN") && (await noCoast2.locator("#remember-text").isHidden()));
+  await noCoast2.close();
+  // a mean of exactly 15.5: cloudy is rounded once (16%), so clear is 84% and the two add up to 100
+  const half = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  await editBin(half, (bytes) => {
+    const cells = boxCells("El Cajon");
+    cells.forEach((c, k) => { bytes[cellIndex(6, 8, c)] = k === 0 ? 15 : k === 1 ? 16 : YJ.noValue; });
+  });
+  await half.goto(baseURL, { waitUntil: "networkidle" });
+  await half.waitForSelector("#heat-coast .cells rect[fill]", { timeout: 10000 });
+  await half.selectOption("#plan-month", "6");
+  await half.selectOption("#plan-hour", "8");
+  const reading = await half.locator("#heat-place .cells rect").nth(5 * 9).getAttribute("aria-label");
+  check("cloudy and clear add up to 100 on a half", reading.includes("cloudy on 16% of days") && (await half.locator("#plan-detail").textContent()).startsWith("84% clear"), `${reading} / ${await half.locator("#plan-detail").textContent()}`);
+  await half.close();
 
   // Loading never blocks section 1, and a failed download leaves it working
   const slow = await browser.newPage({ viewport: { width: 1280, height: 900 } });

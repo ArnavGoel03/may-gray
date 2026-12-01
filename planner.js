@@ -1,12 +1,11 @@
 // Section 5: pick a place, a month and an hour, and see how often the sky was clear (100 minus the share cloudy).
 /* global d3 */
-import { $, hourLabel, state, PLACES, at, pickPlace, onPick } from "./app.js";
-import { meta, cloudy, clearOf, monthName, monthShort, plan, setPlan, onPlan, argBest, placeName, NO_READING } from "./year.js";
+import { $, hourLabel, pct, state, PLACES, PICKED, at, pickPlace, onPick, setText } from "./app.js";
+import { meta, cloudy, clearOf, monthName, monthShort, plan, setPlan, onPlan, argBest, placeName, daysOfTen, OF_TEN, NO_READING } from "./year.js";
 
-const DAY_MARKS = 10;      // "clear on about k of 10 days"
-const PICKED = "Picked cell";
 // Each small chart is one row per option: a label, then the bar or dot, then its value and, for the best row, "Best: ...".
 const CHART = { w: 340, row: 22, top: 4, bar: 14, track: 110 };
+const RING = 2;  // the focus ring's stroke width in style.css
 const LABEL_W = { hour: 54, month: 46, place: 114 };  // widths of the row labels, in chart units
 
 export function buildPlanner() {
@@ -36,7 +35,6 @@ function syncPlaceSelects() {
 }
 
 const clearAt = (month, hour, c) => clearOf(cloudy(month, hour, c));
-const percent = (v) => `${Math.round(v)}%`;
 
 function update() {
   syncPlaceSelects();
@@ -45,29 +43,29 @@ function update() {
   const { month, hour } = plan, here = state.pick, place = placeName();
   const clear = clearAt(month, hour, here);
   const head = $("plan-head"), detail = $("plan-detail");
-  const k = Number.isNaN(clear) ? 0 : Math.round(clear / (100 / DAY_MARKS));
-  head.textContent = Number.isNaN(clear) ? `${place}, ${monthName(month)}, ${hourLabel(hour)}.` : `${place}, ${monthName(month)}, ${hourLabel(hour)}: clear on about ${k} of ${DAY_MARKS} days.`;
-  detail.textContent = Number.isNaN(clear) ? NO_READING : `${percent(clear)} clear, from ${meta.monthDays[month - 1]} days.`;
-  d3.select("#plan-marks").selectAll("i").data(d3.range(DAY_MARKS)).join("i").classed("on", (d) => d < k);
+  const k = Number.isNaN(clear) ? 0 : daysOfTen(clear);
+  setText(head, Number.isNaN(clear) ? `${place}, ${monthName(month)}, ${hourLabel(hour)}.` : `${place}, ${monthName(month)}, ${hourLabel(hour)}: clear on about ${k} of ${OF_TEN} days.`);
+  setText(detail, Number.isNaN(clear) ? NO_READING : `${pct(clear)} clear, from ${meta.monthDays[month - 1]} days.`);
+  d3.select("#plan-marks").selectAll("i").data(d3.range(OF_TEN)).join("i").classed("on", (d) => d < k);
 
   // By hour
   const hourRows = meta.hours.map((h) => ({ key: h, label: hourLabel(h), clear: clearAt(month, h, here), on: h === hour, set: () => setPlan({ hour: h }) }));
   chart("plan-by-hour", hourRows, "hour", (best) => `Best: ${hourLabel(best.key)}`, "bar");
-  caption("plan-by-hour-caption", hourRows, (b) => `Best hour here in ${monthName(month)}: ${hourLabel(b.key)}, ${percent(b.clear)} clear.`);
+  caption("plan-by-hour-caption", hourRows, (b) => `Best hour here in ${monthName(month)}: ${hourLabel(b.key)}, ${pct(b.clear)} clear.`);
   // By place: every named place, clearest first
   const placeRows = Object.keys(PLACES).map((n) => ({ key: n, label: n, clear: clearAt(month, hour, at(n)), on: n === state.pick.name, set: () => pickPlace(n) }))
     .sort((a, b) => (Number.isNaN(a.clear) - Number.isNaN(b.clear)) || b.clear - a.clear);  // clearest first, no reading last
   chart("plan-by-place", placeRows, "place", null, "dot");
-  caption("plan-by-place-caption", placeRows, (b) => `Clearest place at ${hourLabel(hour)} in ${monthName(month)}: ${b.label}, ${percent(b.clear)}.`);
+  caption("plan-by-place-caption", placeRows, (b) => `Clearest place at ${hourLabel(hour)} in ${monthName(month)}: ${b.label}, ${pct(b.clear)}.`);
   // By month
   const monthRows = meta.months.map((m) => ({ key: m, label: monthShort(m), clear: clearAt(m, hour, here), on: m === month, set: () => setPlan({ month: m }) }));
   chart("plan-by-month", monthRows, "month", (best) => `Best: ${monthName(best.key)}`, "bar");
-  caption("plan-by-month-caption", monthRows, (b) => `Best month for ${place} at ${hourLabel(hour)}: ${monthName(b.key)}, ${percent(b.clear)}.`);
+  caption("plan-by-month-caption", monthRows, (b) => `Best month for ${place} at ${hourLabel(hour)}: ${monthName(b.key)}, ${pct(b.clear)}.`);
 }
 
 function caption(id, rows, text) {
   const best = rows[argBest(rows.map((r) => r.clear), 1)];
-  $(id).textContent = best ? text(best) : "";
+  setText($(id), best ? text(best) : "");
 }
 
 /** One small chart: a row per option, each a button that sets that option. kind is "bar" or "dot". */
@@ -76,21 +74,25 @@ function chart(id, rows, labelKey, bestText, kind) {
   const best = bestText ? argBest(rows.map((r) => r.clear), 1) : -1;
   const svg = d3.select(`#${id}`).attr("viewBox", `0 0 ${w} ${h}`);
   const x = d3.scaleLinear([0, 100], [left, left + track]);
+  // The rows are rebuilt on every change; a keyboard user who just activated one keeps their place on it.
+  const active = svg.node().contains(document.activeElement) ? d3.select(document.activeElement).datum()?.key : undefined;
   svg.selectAll("*").remove();
   const g = svg.selectAll("g.row").data(rows).join("g").attr("class", (r) => `row${r.on ? " on" : ""}`)
     .attr("transform", (r, k) => `translate(0,${top + k * row})`)
     .attr("role", "button").attr("tabindex", 0).attr("aria-pressed", (r) => r.on)
-    .attr("aria-label", (r) => `${r.label}: ${Number.isNaN(r.clear) ? NO_READING : `${percent(r.clear)} clear`}`)
+    .attr("aria-label", (r) => `${r.label}: ${Number.isNaN(r.clear) ? NO_READING : `${pct(r.clear)} clear`}`)
     .on("click", (event, r) => r.set())
     .on("keydown", (event, r) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); r.set(); } });
-  g.append("rect").attr("class", "hit").attr("width", w).attr("height", row);
+  // inset by half the focus ring's stroke, so the ring stays inside the chart and is not painted over by the next row
+  g.append("rect").attr("class", "hit").attr("x", RING / 2).attr("y", RING / 2).attr("width", w - RING).attr("height", row - RING);
   g.append("text").attr("class", "label").attr("x", left - 6).attr("y", row / 2).attr("dy", "0.32em").attr("text-anchor", "end").text((r) => r.label);
   g.append("line").attr("class", "track").attr("x1", x(0)).attr("x2", x(100)).attr("y1", row / 2).attr("y2", row / 2);
   const ok = g.filter((r) => !Number.isNaN(r.clear));
   if (kind === "bar") ok.append("rect").attr("class", "fill").attr("x", x(0)).attr("y", (row - bar) / 2).attr("height", bar).attr("width", (r) => x(r.clear) - x(0));
   else ok.append("circle").attr("class", "fill").attr("cx", (r) => x(r.clear)).attr("cy", row / 2).attr("r", 5);
-  g.append("text").attr("class", "value").attr("x", x(100) + 8).attr("y", row / 2).attr("dy", "0.32em").text((r) => (Number.isNaN(r.clear) ? "-" : percent(r.clear)));
+  g.append("text").attr("class", "value").attr("x", x(100) + 8).attr("y", row / 2).attr("dy", "0.32em").text((r) => (Number.isNaN(r.clear) ? "-" : pct(r.clear)));
   if (best >= 0) {
     g.filter((r, k) => k === best).append("text").attr("class", "best").attr("x", x(100) + 44).attr("y", row / 2).attr("dy", "0.32em").text(bestText(rows[best]));
   }
+  if (active !== undefined) g.filter((r) => r.key === active).node()?.focus();
 }

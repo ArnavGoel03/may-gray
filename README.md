@@ -33,7 +33,7 @@ NOAA GOES-18 ABI Level 2 Clear Sky Mask (ABI-L2-ACMC, Pacific US sector), from t
   4 PM Pacific local time, and grid cell, one byte each) and `data/year.json` (grid, day counts and a day-by-day
   series for the coast, the inland valleys and the whole county). It uses the same grid and the same 21 left-out
   cells as `data/cloud.json`.
-- `data/places.json` holds the named places and which of them count as coastal and inland.
+- `data/places.json` holds the named places and which of them count as coastal and inland. It is the one list of places: the page reads it too, so section 1 needs this file as well as `data/cloud.json`.
 
 The mask counts any cloud, not only the marine layer.
 
