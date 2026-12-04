@@ -2,3 +2,4 @@ node_modules/
 .DS_Store
 __pycache__/
 tests/shots/
+data/raw-layers/

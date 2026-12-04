@@ -7,7 +7,8 @@
     "data": "uv run --with numpy python scripts/export_data.py",
     "data:year": "uv run --with numpy python -I scripts/export_year.py",
     "check": "for f in app.js year.js season.js daily.js planner.js remember.js sections.js tests/browser.mjs; do node --check $f || exit 1; done",
-    "test": "node tests/browser.mjs"
+    "test": "node tests/browser.mjs",
+    "data:layers": "uv run --with numpy python -I scripts/export_layers.py"
   },
   "devDependencies": {
     "playwright": "1.65.0"
