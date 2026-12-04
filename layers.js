@@ -63,8 +63,10 @@ function lowSentence() {
 function groundSentence() {
   const [coast, inland] = lines.map((l) => early("ground", l));
   const d = inland - coast;
-  // "warmer" is true only when the valleys' ground is the warmer one; the spec has no wording for the other months
-  return Number.isNaN(d) || d < 0 ? "" : `On clear scans that hour the inland ground was ${d} degrees F warmer than the coast's.`;
+  if (Number.isNaN(d)) return "";
+  const gap = d === 0 ? "the inland and coastal ground were the same temperature"
+    : `the inland ground was ${Math.abs(d)} degrees F ${d > 0 ? "warmer" : "cooler"} than the coast's`;
+  return `On clear scans that hour ${gap}.`;
 }
 
 function draw({ id, plane, y, ticks, fmt }) {

@@ -14,10 +14,19 @@ const FIRST_MONTH = 1;  // months are numbered from 1 in year.json
 export const STORY = { bandMonths: [5, 6], month: 6, earlyHour: 8, lateHour: 10 };
 export const OF_TEN = 10;  // "clear on about k of 10 days"
 export const daysOfTen = (clear) => Math.round(clear / (100 / OF_TEN));
+/** Of OF_TEN days, how many were clear (k), had low marine cloud (m) and had other cloud (o). The low deck takes its share of
+ *  the days that were not clear first, and never more than are left: the two shares are rounded apart and can add up to more. */
+export function splitDays(clear, low) {
+  const k = daysOfTen(clear), m = Math.min(OF_TEN - k, daysOfTen(low));
+  return { k, m, o: OF_TEN - k - m };
+}
 const PLAN_DEFAULT = { month: STORY.month, hour: STORY.lateHour };
 
+/** Loads the year data. Resolves as soon as it is in, with `layersReady`: a promise that settles once the optional layers
+ *  have been tried, so a slow or missing layers file never holds the year sections back. */
 export async function loadYear() {
-  const [m, buf, layers] = await Promise.all([d3.json("data/year.json"), d3.buffer("data/year.bin"), fetchLayers()]);
+  const layers = fetchLayers();  // started with the year data, but not waited for
+  const [m, buf] = await Promise.all([d3.json("data/year.json"), d3.buffer("data/year.bin")]);
   const bytes = new Uint8Array(buf);
   // One byte per month, hour and cell, on the same grid as cloud.json: anything else is a different export.
   if (m.nlat !== data.nlat || m.nlon !== data.nlon || bytes.length !== m.months.length * m.hours.length * m.nlat * m.nlon) {
@@ -29,7 +38,7 @@ export async function loadYear() {
   }
   meta = m;
   cube = bytes;
-  acceptLayers(layers);
+  return { layersReady: layers.then(acceptLayers) };
 }
 
 /** The layer files, or null when either request fails: a missing layer never fails the year data or section 1. */
@@ -62,7 +71,7 @@ export const clearOf = (cloudy) => 100 - cloudy;
 export const NO_READING = "Not enough scans to say.";
 
 /** Share of days cloudy (percent) for one cell, month and local hour, or NaN when the cell has no value. */
-function cell(month, hour, i, j) {
+export function cell(month, hour, i, j) {
   const k = ((month - FIRST_MONTH) * meta.hours.length + (hour - meta.hours[0])) * data.nlat * data.nlon + i * data.nlon + j;
   return cube[k] === meta.noValue ? NaN : cube[k];
 }
