@@ -60,6 +60,39 @@ function layerGroup(plane, places, month, hour) {
 }
 const boxCloudy = (place, month, hour) => rnd(boxRaw(place, month, hour));
 const coastCloudy = (m, h) => rnd(mean(PL.coastal.map((n) => boxRaw(n, m, h))));
+/** One cell's cloudy share (percent) in year.bin, or NaN: month 1 to 12, hour 8 to 16. */
+const yearCell = (month, hour, i, j) => {
+  const v = YB[((month - 1) * YJ.hours.length + (hour - YJ.hours[0])) * YJ.nlat * YJ.nlon + i * YJ.nlon + j];
+  return v === YJ.noValue ? NaN : v;
+};
+/** The burn-off class of a day's readings: the index of the first hour under half of days cloudy, the number of hours for
+ *  never, -1 when there is no reading at the first hour. */
+const firstClear = (vals) => {
+  if (Number.isNaN(vals[0])) return -1;
+  const k = vals.findIndex((v) => v < 50);
+  return k < 0 ? vals.length : k;
+};
+const BURN_LABELS = ["By 8 AM", "9 AM", "10 AM", "11 AM", "noon", "1 PM", "2 PM", "3 PM", "4 PM", "Not by 4 PM"];
+const BURN_HATCH = "url(#hatch-burn)";
+let seed = 106;  // a fixed seed, so the same cells are checked on every run
+const rand = () => (seed = (seed * 1664525 + 1013904223) % 4294967296) / 4294967296;
+/** Words of a place's burn-off class, as the page's annotations write them. */
+const burnWords = (c) => (c === YJ.hours.length ? "not by 4 PM" : `by ${HOUR_NAMES[YJ.hours[c]]}`);
+const placeBurn = (place, month) => firstClear(YJ.hours.map((h) => boxCloudy(place, month, h)));
+/** The labels on the burn-off map and its legend, measured in the browser: every one inside its svg and none touching another. */
+const burnProblems = (pg) => pg.evaluate(() => {
+  const out = [];
+  for (const id of ["burn", "burn-scale"]) {
+    const svg = document.getElementById(id).getBoundingClientRect();
+    const ts = [...document.querySelectorAll(`#${id} text`)].filter((t) => t.textContent).map((t) => [t.textContent, t.getBoundingClientRect()]);
+    for (const [name, r] of ts) if (r.left < svg.left - 0.5 || r.right > svg.right + 0.5 || r.top < svg.top - 0.5 || r.bottom > svg.bottom + 0.5) out.push(`${name} is outside ${id}`);
+    for (let a = 0; a < ts.length; a++) for (let b = a + 1; b < ts.length; b++) {
+      const [p, q] = [ts[a][1], ts[b][1]];
+      if (p.left < q.right && q.left < p.right && p.top < q.bottom && q.top < p.bottom) out.push(`${ts[a][0]} touches ${ts[b][0]}`);
+    }
+  }
+  return out;
+});
 const range = (a, b) => Array.from({ length: b - a + 1 }, (_, k) => a + k);
 const MONTHS_1 = range(1, 12);
 const argmax = (xs) => xs.reduce((b, v, k) => (v > xs[b] ? k : b), 0);
@@ -294,7 +327,8 @@ try {
   const under = await phone.evaluate(() => document.getElementById("w0").getBoundingClientRect().top - document.getElementById("timebar").getBoundingClientRect().bottom);
   check("the write-up heading is not under the pinned bar", under >= 0, `${under}px`);
   await phone.screenshot({ path: join(SHOTS, "phone.png"), fullPage: true });
-  for (const [n, id] of [[2, "s2"], [3, "s3"], [4, "s4"], [5, "s5"], [6, "s6"]]) await phone.locator(`section[aria-labelledby=${id}]`).screenshot({ path: join(SHOTS, `section-${n}-390.png`) });
+  for (const id of ["s1b", "s2", "s3", "s4", "s5", "s6"]) await phone.locator(`section[aria-labelledby=${id}]`).screenshot({ path: join(SHOTS, `section-${id}-390.png`) });
+  check("the burn-off labels and legend fit and keep apart on a phone", (await burnProblems(phone)).length === 0, (await burnProblems(phone)).join(", "));
   const phoneClipped = await phone.$$eval("#heat-place text, #heat-coast text, #strip text, .rows text, .layer text", (ts) => ts.filter((t) => {
     const box = t.ownerSVGElement.getBoundingClientRect(), r = t.getBoundingClientRect();
     return r.left < box.left - 0.5 || r.right > box.right + 0.5;
@@ -409,8 +443,8 @@ try {
   const text = async (sel) => (await yr.locator(sel).textContent()).trim();
   check("tag reads DSC 106 Final Project", (await text(".tag")) === "DSC 106 Final Project");
   check("no placeholders left", !(await yr.locator("body").innerText()).includes("Planned for the final version") && (await yr.locator(".planned").count()) === 0);
-  check("year sections are not left loading", await yr.locator(".year-status").evaluateAll((els) => els.length === 4 && els.every((e) => e.hidden)));
-  check("footer carries the full-year sentence", (await text("#source")).includes("Sections 2 to 5 use the same product for every day of 2023 to 2025, binned by Pacific local time."));
+  check("year sections are not left loading", await yr.locator(".year-status").evaluateAll((els) => els.length === 5 && els.every((e) => e.hidden)));
+  check("footer carries the full-year sentence", (await text("#source")).includes("Sections 2 to 6 use the same product for every day of 2023 to 2025, binned by Pacific local time."));
   // stepped ramp: ten legend steps, a tick at 50% in the middle of the bar, and a hatch for the cells left out
   check("legend has ten steps", (await yr.locator("#legend rect").count()) === 10);
   const legend = await yr.$$eval("#legend rect", (rs) => rs.map((r) => [+r.getAttribute("x"), +r.getAttribute("width")]));
@@ -591,10 +625,13 @@ try {
     const at8 = (plane, names) => rnd(layerGroup(plane, names, month, 8)), name = MONTH_NAMES[month - 1];
     const [lc, li, gc, gi] = [at8("low", PL.coastal), at8("low", PL.inland), at8("ground", PL.coastal), at8("ground", PL.inland)];
     const a = `In ${name}, at 8 AM the low deck covered the coast on ${lc}% of scans and the inland valleys on ${li}%.`;
-    const b = `On clear scans that hour the inland ground was ${gi - gc} degrees F warmer than the coast's.`;
-    return { a, b: gi - gc >= 0 ? b : "" };  // the sentence says "warmer", so it is left out in months when the valleys are not
+    const d = gi - gc;
+    const b = d === 0 ? "On clear scans that hour the inland and coastal ground were the same temperature."
+      : `On clear scans that hour the inland ground was ${Math.abs(d)} degrees F ${d > 0 ? "warmer" : "cooler"} than the coast's.`;
+    return { a, b };
   };
-  for (const month of [6, 1, 8]) {
+  // June is warmer inland, April the same, January and October cooler (the sign of the gap changes through the year)
+  for (const month of [6, 1, 4, 10, 8]) {
     await yr.locator("#layers-months label", { hasText: new RegExp(`^${MONTH_NAMES[month - 1].slice(0, 3)}$`) }).click();
     const { a, b } = layerWords(month);
     check(`layers caption for ${MONTH_NAMES[month - 1]}`, (await text("#layers-caption")) === [a, b].filter(Boolean).join(" "), await text("#layers-caption"));
@@ -604,8 +641,16 @@ try {
   }
   // the lines follow the data: the coast's low share at 8 AM and 4 PM in August sits where the scale puts it
   const lowY = await yr.$$eval("#layers-low .series.coast circle", (cs) => cs.map((c) => +c.getAttribute("cy")));
-  const lowVals = YJ.hours.map((h) => layerGroup("low", PL.coastal, 8, h)), top = 12, bottom = 240 - 34;
-  check("the coast line is drawn at its data values", lowY.length === 9 && lowY.every((y, k) => Math.abs(y - (bottom - (lowVals[k] / 100) * (bottom - top))) < 0.01), JSON.stringify(lowY));
+  // the 0% and 100% lines are read from the svg itself, so no chart margin is copied into the test
+  const gridY = await yr.$$eval("#layers-low .grid line", (ls) => ls.map((l) => +l.getAttribute("y1")));
+  const vbH = await yr.$eval("#layers-low", (svg) => svg.viewBox.baseVal.height);
+  const [y100, y0] = [Math.min(...gridY), Math.max(...gridY)];
+  const lowVals = YJ.hours.map((h) => layerGroup("low", PL.coastal, 8, h));
+  check("the low gray chart's 0 and 100% lines sit inside it and span most of its height", gridY.length === 5 && y100 >= 0 && y0 <= vbH && y0 - y100 > vbH / 2, JSON.stringify(gridY));
+  check("the coast line is drawn at its data values", lowY.length === 9 && lowY.every((y, k) => Math.abs(y - (y0 - (lowVals[k] / 100) * (y0 - y100))) < 0.01), JSON.stringify(lowY));
+  // the split of the ten marks never has the low deck take more days than were not clear
+  const splits = await yr.evaluate(async (href) => { const y = await import(new URL("year.js", href).href); return [[85, 40], [95, 40], [60, 30], [50, 80]].map(([c, l]) => y.splitDays(c, l)); }, yr.url());
+  check("the split gives the low deck only the days left over", JSON.stringify(splits) === JSON.stringify([{ k: 9, m: 1, o: 0 }, { k: 10, m: 0, o: 0 }, { k: 6, m: 3, o: 1 }, { k: 5, m: 5, o: 0 }]), JSON.stringify(splits));
   const labelBoxes = await yr.$$eval("#layers .series text", (ts) => ts.map((t) => { const r = t.getBoundingClientRect(), s = t.ownerSVGElement.getBoundingClientRect(); return { id: t.ownerSVGElement.id, text: t.textContent, r: [r.left, r.top, r.right, r.bottom], s: [s.left, s.right] }; }));
   check("each layer chart labels its lines Coast and Inland valleys", JSON.stringify(labelBoxes.map((b) => b.text)) === JSON.stringify(["Coast", "Inland valleys", "Coast", "Inland valleys"]), JSON.stringify(labelBoxes.map((b) => b.text)));
   check("layer end labels stay inside their charts", labelBoxes.length === 4 && labelBoxes.every((b) => b.r[0] >= b.s[0] - 0.5 && b.r[2] <= b.s[1] + 0.5), JSON.stringify(labelBoxes));
@@ -613,12 +658,47 @@ try {
   check("the footer names both layer sources", (await text("#source")).endsWith(` ${LJ.sources.low}. ${LJ.sources.ground}.`), await text("#source"));
   check("the planner intro says the marks split the cloud", (await text("#plan-forecast")) === "It is not a forecast. The ten marks split cloudy days into the low marine layer and higher cloud.");
 
+  // Section 2: when it clears, each square coloured by the first hour under half of days cloudy (expectations from year.bin, read above)
+  const burnFills = () => yr.$$eval("#burn .cells rect", (rs) => rs.map((r) => r.getAttribute("fill")));
+  const swatches = await yr.$$eval("#burn-scale rect", (rs) => rs.map((r) => r.getAttribute("fill")));
+  const legendText = await yr.$$eval("#burn-scale text", (ts) => ts.map((t) => t.textContent));  // the first line of each name, then the second
+  check("the burn-off paragraph", (await text("section[aria-labelledby=s1b] .prose")) === "Each square is coloured by the first hour, from 8 AM on, when it was clear on at least half the days of the month you pick. Lighter means earlier.");
+  check("the burn-off section is numbered 2 and the later ones follow", (await yr.locator("h2 .num").allTextContents()).join(",") === "1,2,3,4,5,6" && (await text("#s1b")) === "2 When it clears");
+  check("the burn-off legend has ten swatches named in order", swatches.length === 10 && JSON.stringify(BURN_LABELS.map((_, c) => [legendText[c], legendText[10 + c]].filter(Boolean).join(" "))) === JSON.stringify(BURN_LABELS), JSON.stringify(legendText));
+  const lum = (rgb) => { const [r, g, b] = rgb.match(/\d+(\.\d+)?/g).map(Number); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+  check("the ten swatches are distinct and run from light to dark", swatches.every((c, k) => k === 0 || lum(c) < lum(swatches[k - 1])), swatches.join("|"));
+  check("the burn-off month control has twelve months and starts on June", JSON.stringify(await yr.locator("#burn-months label").allTextContents()) === JSON.stringify(MONTH_NAMES.map((n) => n.slice(0, 3))) && (await yr.locator("#burn-months input:checked").getAttribute("value")) === "6");
+  const cellsAt = Array.from({ length: 20 }, () => Math.floor(rand() * YJ.nlat * YJ.nlon));
+  const burnFill = (month, k) => { const c = firstClear(YJ.hours.map((h) => yearCell(month, h, Math.floor(k / YJ.nlon), k % YJ.nlon))); return c < 0 ? BURN_HATCH : swatches[c]; };
+  const burnWordsFor = (month) => {
+    const [ec, uc] = ["El Cajon", "UC San Diego"].map((n) => placeBurn(n, month));
+    const clause = (c, by) => (c === YJ.hours.length ? "was usually still gray at 4 PM" : by ? `was usually clear ${burnWords(c)}` : burnWords(c));
+    return { notes: [`UC San Diego: ${burnWords(uc)}`, `El Cajon: ${burnWords(ec)}`], caption: `In ${MONTH_NAMES[month - 1]}, El Cajon ${clause(ec, true)}; UC San Diego ${clause(uc, false)}.` };
+  };
+  const fillsByMonth = {};
+  for (const month of [6, 10, 1]) {
+    await yr.locator("#burn-months label", { hasText: new RegExp(`^${MONTH_NAMES[month - 1].slice(0, 3)}$`) }).click();
+    const fills = fillsByMonth[month] = await burnFills();
+    const wrong = cellsAt.filter((k) => fills[k] !== burnFill(month, k));
+    check(`burn-off colours of 20 random cells in ${MONTH_NAMES[month - 1]}`, wrong.length === 0, wrong.map((k) => `${k}: ${fills[k]} vs ${burnFill(month, k)}`).join(" | "));
+    const wholeMap = fills.filter((f, k) => f !== burnFill(month, k)).length;
+    check(`every square of the burn-off map in ${MONTH_NAMES[month - 1]}`, fills.length === YJ.nlat * YJ.nlon && wholeMap === 0, `${wholeMap} differ`);
+    const { notes, caption } = burnWordsFor(month);
+    check(`burn-off annotations in ${MONTH_NAMES[month - 1]}`, JSON.stringify(await yr.locator("#burn text.note").allTextContents()) === JSON.stringify(notes), (await yr.locator("#burn text.note").allTextContents()).join(" | "));
+    check(`burn-off caption in ${MONTH_NAMES[month - 1]}`, (await text("#burn-caption")) === caption, await text("#burn-caption"));
+    check(`the burn-off map says the same in its label in ${MONTH_NAMES[month - 1]}`, (await yr.locator("#burn").getAttribute("aria-label")) === caption && (await yr.locator("#burn").getAttribute("role")) === "img");
+  }
+  check("the burn-off caption for June reads as the spec words it", burnWordsFor(6).caption === "In June, El Cajon was usually clear by 10 AM; UC San Diego by noon.", burnWordsFor(6).caption);
+  check("switching the month redraws the burn-off map", new Set(Object.values(fillsByMonth).map((f) => f.join("|"))).size === 3);
+  check("the burn-off labels and legend fit and keep apart on a desktop", (await burnProblems(yr)).length === 0, (await burnProblems(yr)).join(", "));
+  await yr.locator("#burn-months label", { hasText: /^Jun$/ }).click();  // back to the default for the sections below
+
   // Section 6: the takeaway
   const june8 = rnd((100 - coastCloudy(6, 8)) / 10);
   const valleys = PL.inland.map((n) => [n, 100 - boxCloudy(n, 6, 10)]).sort((a, b) => b[1] - a[1])[0];
   const clearestM = argmin(MONTHS_1.map((m) => coastCloudy(m, 8)));
   check("takeaway numbers come from the data", (await text("#remember-text")).includes(`At 8 AM in June the coast was clear on about ${june8} of 10 days; by 10 AM ${valleys[0]} was clear on ${rnd(valleys[1] / 10)} of 10; in ${MONTH_NAMES[clearestM]} the coast itself was clear on ${rnd((100 - coastCloudy(clearestM + 1, 8)) / 10)} of 10 at 8 AM.`), await text("#remember-text"));
-  for (const [n, id] of [[2, "s2"], [3, "s3"], [4, "s4"], [5, "s5"], [6, "s6"]]) await yr.locator(`section[aria-labelledby=${id}]`).screenshot({ path: join(SHOTS, `section-${n}-1440.png`) });
+  for (const id of ["s1b", "s2", "s3", "s4", "s5", "s6"]) await yr.locator(`section[aria-labelledby=${id}]`).screenshot({ path: join(SHOTS, `section-${id}-1440.png`) });
   // the hour bar belongs to section 1: pinned while it is on screen, gone when the reader has scrolled past it
   const barInView = () => yr.evaluate(() => { const r = document.getElementById("timebar").getBoundingClientRect(); return r.bottom > 0 && r.top < innerHeight; });
   await yr.evaluate(() => window.scrollTo(0, document.getElementById("map").getBoundingClientRect().top + scrollY + 200));
@@ -694,6 +774,42 @@ try {
     await route.fulfill({ contentType: "application/octet-stream", body: Buffer.from(bytes) });
   });
   const cellIndex = (month, hour, [i, j]) => ((month - 1) * YJ.hours.length + (hour - YJ.hours[0])) * YJ.nlat * YJ.nlon + i * YJ.nlon + j;
+  // a place that never clears, one that clears at the first hour and one with no reading: the other words of the burn-off map
+  const never = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  never.on("pageerror", (e) => errors.push(`never page: ${e}`));
+  await editBin(never, (bytes) => {
+    for (const h of YJ.hours) {
+      for (const c of boxCells("El Cajon")) bytes[cellIndex(6, h, c)] = 80;
+      for (const c of boxCells("UC San Diego")) bytes[cellIndex(1, h, c)] = 80;
+    }
+    for (const c of boxCells("El Cajon")) bytes[cellIndex(3, 8, c)] = YJ.noValue;
+  });
+  await never.goto(baseURL, { waitUntil: "networkidle" });
+  await never.waitForSelector("#burn .cells rect[fill]", { timeout: 10000 });
+  const pickMonth = (page, m) => page.locator("#burn-months label", { hasText: new RegExp(`^${MONTH_NAMES[m - 1].slice(0, 3)}$`) }).click();
+  const never6 = [await never.locator("#burn-caption").textContent(), await never.locator("#burn text.note").allTextContents()];
+  check("a place that never clears is called still gray at 4 PM", never6[0] === "In June, El Cajon was usually still gray at 4 PM; UC San Diego by noon." && never6[1][1] === "El Cajon: not by 4 PM", JSON.stringify(never6));
+  await pickMonth(never, 1);
+  check("the coast never clearing reads the same way", (await never.locator("#burn-caption").textContent()) === "In January, El Cajon was usually clear by 8 AM; UC San Diego was usually still gray at 4 PM." && (await never.locator("#burn text.note").first().textContent()) === "UC San Diego: not by 4 PM", await never.locator("#burn-caption").textContent());
+  await pickMonth(never, 3);
+  const none = (await never.locator("#burn-caption").textContent());
+  const hatched = await never.$$eval("#burn .cells rect", (rs) => rs.filter((r) => r.getAttribute("fill") === "url(#hatch-burn)").length);
+  // the cells the data leaves out, plus the nine of El Cajon's box the route above blanked (they had a reading before)
+  const hatchExpected = Array.from({ length: YJ.nlat * YJ.nlon }, (_, k) => k).filter((k) => Number.isNaN(yearCell(3, 8, Math.floor(k / YJ.nlon), k % YJ.nlon))).length
+    + boxCells("El Cajon").filter(([i, j]) => !Number.isNaN(yearCell(3, 8, i, j))).length;
+  check("a place with no reading at 8 AM says so and its squares are hatched", none === "Not enough scans to say." && !none.includes("NaN") && hatched === hatchExpected, `${none} / ${hatched} of ${hatchExpected}`);
+  await never.close();
+  // the layers are slower than the year data: the year sections draw first and the layers parts appear when they arrive
+  const late = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  late.on("pageerror", (e) => errors.push(`late page: ${e}`));
+  await late.route("**/data/layers.bin", async (route) => { await new Promise((r) => setTimeout(r, 2500)); await route.continue(); });
+  await late.goto(baseURL, { waitUntil: "load" });
+  await late.waitForSelector("#heat-coast .cells rect[fill]", { timeout: 2000 });
+  check("the year sections are drawn before the layers arrive", (await late.locator("#burn .cells rect[fill]").count()) === YJ.nlat * YJ.nlon && (await late.locator("#plan-head").textContent()).includes("clear on about") && (await late.locator(".year-status").evaluateAll((els) => els.every((e) => e.hidden))));
+  check("the layers parts wait for the layers", await late.locator("#layers, #plan-layers, #plan-ground, #layers-intro").evaluateAll((els) => els.length === 4 && els.every((e) => e.hidden)) && (await late.locator("#plan-marks.split").count()) === 0);
+  await late.waitForSelector("#layers:not([hidden])", { timeout: 8000 });
+  check("the layers parts appear when they arrive", (await late.locator("#plan-layers").isVisible()) && (await late.locator("#plan-marks.split").count()) === 1 && (await late.locator("#plan-layers").textContent()).startsWith("Low marine cloud on about") && (await late.locator("#layers-low .series path").count()) === 2);
+  await late.close();
   // no coastal reading at all: the takeaway has nothing to say, so the failure line shows and not "NaN"
   const noCoast2 = await browser.newPage({ viewport: { width: 1280, height: 900 } });
   await editBin(noCoast2, (bytes) => {
@@ -723,14 +839,14 @@ try {
   await slow.goto(baseURL, { waitUntil: "load" });
   await slow.waitForSelector("#map .cells rect[fill]", { timeout: 10000 });
   check("section 1 is ready while the year data loads", await slow.locator("#status").isHidden());
-  check("sections say the year data is loading", (await slow.locator(".year-status").evaluateAll((els) => els.length === 4 && els.every((e) => !e.hidden && e.textContent === "Loading the full-year data."))) && (await slow.locator(".year-body").evaluateAll((els) => els.every((e) => e.hidden))));
+  check("sections say the year data is loading", (await slow.locator(".year-status").evaluateAll((els) => els.length === 5 && els.every((e) => !e.hidden && e.textContent === "Loading the full-year data."))) && (await slow.locator(".year-body").evaluateAll((els) => els.every((e) => e.hidden))));
   await slow.waitForFunction(() => [...document.querySelectorAll(".year-status")].every((e) => e.hidden), null, { timeout: 10000 });
   await slow.close();
   const noYear = await browser.newPage({ viewport: { width: 1280, height: 900 } });
   await noYear.route("**/data/year.bin", (route) => route.abort());
   await noYear.goto(baseURL, { waitUntil: "networkidle" });
   await noYear.waitForFunction((msg) => [...document.querySelectorAll(".year-status")].every((e) => e.textContent === msg), FULL_YEAR_FAILED, { timeout: 10000 });
-  check("year data failure says so in every year section", await noYear.locator(".year-status").evaluateAll((els) => els.length === 4 && els.every((e) => !e.hidden && e.classList.contains("error"))) && (await noYear.locator(".year-body").evaluateAll((els) => els.every((e) => e.hidden))));
+  check("year data failure says so in every year section", await noYear.locator(".year-status").evaluateAll((els) => els.length === 5 && els.every((e) => !e.hidden && e.classList.contains("error"))) && (await noYear.locator(".year-body").evaluateAll((els) => els.every((e) => e.hidden))));
   await noYear.locator("#hour").fill("3");
   check("section 1 still works without the year data", (await noYear.locator("#hour-out").textContent()) === "11 AM" && (await noYear.locator("#status").isHidden()) && (await noYear.locator("#views").isVisible()));
   await noYear.close();

@@ -55,8 +55,25 @@
     </section>
     </div>
 
+    <section class="step" aria-labelledby="s1b">
+      <h2 id="s1b"><span class="num">2</span> When it clears</h2>
+      <p class="prose">Each square is coloured by the first hour, from 8 AM on, when it was clear on at least half the days of the month you pick. Lighter means earlier.</p>
+      <p class="status year-status">Loading the full-year data.</p>
+      <div class="year-body" hidden>
+        <figure class="burn">
+          <fieldset class="years">
+            <legend class="vh">Month to show</legend>
+            <div class="seg" id="burn-months"></div>  <!-- twelve months, filled by burn.js -->
+          </fieldset>
+          <svg id="burn" role="img" aria-label=""></svg>  <!-- the label is the caption, written by burn.js -->
+          <div class="legend"><svg id="burn-scale" class="scale burn-scale" aria-hidden="true"></svg></div>
+          <figcaption id="burn-caption" aria-live="polite"></figcaption>
+        </figure>
+      </div>
+    </section>
+
     <section class="step" aria-labelledby="s2">
-      <h2 id="s2"><span class="num">2</span> The gray has a season</h2>
+      <h2 id="s2"><span class="num">3</span> The gray has a season</h2>
       <p class="prose">The map above covers May and June. Across the whole year the picture changes. Each square below is one month at one hour: darker means cloudy on more days. Choose a place here, or click one on the map, to set it against the coast.</p>
       <p class="status year-status">Loading the full-year data.</p>
       <div class="year-body" hidden>  <!-- shown by sections.js once year.json and year.bin have loaded -->
@@ -73,7 +90,7 @@
     </section>
 
     <section class="step" aria-labelledby="s3">
-      <h2 id="s3"><span class="num">3</span> Three years, day by day</h2>
+      <h2 id="s3"><span class="num">4</span> Three years, day by day</h2>
       <p class="prose">Averages hide single days. Each thin bar is one day, from 1 January 2023 to 31 December 2025. Darker means more of that day, between 8 AM and 4 PM, was cloudy.</p>
       <p class="status year-status">Loading the full-year data.</p>
       <div class="year-body" hidden>
@@ -93,7 +110,7 @@
     </section>
 
     <section class="step" aria-labelledby="s4">
-      <h2 id="s4"><span class="num">4</span> Why it happens</h2>
+      <h2 id="s4"><span class="num">5</span> Why it happens</h2>
       <p class="prose">In late spring the ocean off San Diego is still cold while the land warms quickly. Air resting on the cold water is cool and damp, and a layer of warmer air sits above it like a lid. Low cloud forms under that lid and drifts ashore overnight.</p>
       <p class="prose">After sunrise the land heats the air from below, and the cloud thins from its inland edge back towards the beach. That is the retreat the first map shows, and it is why a valley clears hours before the coast.</p>
       <p class="prose">Winter cloud is different. It arrives with storms that cover the coast and the valleys alike, which is why the winter months above show almost no gap between them.</p>
@@ -137,7 +154,7 @@
     </section>
 
     <section class="step" aria-labelledby="s5">
-      <h2 id="s5"><span class="num">5</span> Plan around it</h2>
+      <h2 id="s5"><span class="num">6</span> Plan around it</h2>
       <p class="prose">Choose a place, a month and an hour to see how often the sky there was clear in 2023 to 2025. This counts the past three years. <span id="plan-forecast">It is not a forecast, and the satellite counts any cloud, including thin high cloud.</span></p>
       <p class="status year-status">Loading the full-year data.</p>
       <div class="year-body" hidden>

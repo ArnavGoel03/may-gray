@@ -10,14 +10,14 @@ export let COASTAL, INLAND;
 const MAP_PLACES = ["Oceanside", "UC San Diego", "Downtown", "Escondido", "El Cajon", "Ramona", "Julian"];
 const START_PLACE = "El Cajon";               // an inland valley, so the first chart already shows the gap to the coast
 const ALL = "all";
-const CLEAR_AT = 50;      // a place counts as usually cleared once fewer than half of the days are cloudy at that hour
+export const CLEAR_AT = 50;      // a place counts as usually cleared once fewer than half of the days are cloudy at that hour
 const PLAY_MS = 900;      // one hour per step while playing: slow enough to read the map, fast enough to feel like motion
 const MAP_W = 1010;       // map drawing width in SVG units: 10 units per grid cell
 const MID_LAT = 33.05;    // middle of the grid; a degree of longitude is cos(latitude) as wide as a degree of latitude
 const HIT_R = 22;         // radius of the invisible press target around a place dot, in map units, at desktop size
 const HIT_CSS = 14;       // ...but never under 14 CSS px on screen (a 28 px target for a finger on a phone)
 const HIT_MAX = 50;       // ...and never over 50 map units, half the gap between the closest two places (UC San Diego, Downtown)
-const DOT_R = 5.5, DOT_CSS = 3.5;  // dot radius in map units, and the smallest it may look on screen, in CSS px
+export const DOT_R = 5.5, DOT_CSS = 3.5;  // dot radius in map units, and the smallest it may look on screen, in CSS px
 const LABEL_GAP = 4.5;    // map units between a place dot's edge and its label
 const DRAG_PX = 6;        // a press that moves further than this before release is a drag, not a pick
 const BAR_MAX = 0.3;      // the pinned hour bar may cover at most this share of the window height, else it scrolls away
@@ -219,27 +219,14 @@ function stop() {
 
 // ---- map -------------------------------------------------------------------------------------------------------
 
+let coastLines = [];
 function buildMap(coast) {
+  coastLines = coast?.coordinates ?? [];
   cellW = MAP_W / data.nlon;
   cellH = cellW / Math.cos((MID_LAT * Math.PI) / 180);
   mapH = cellH * data.nlat;
-  const svg = d3.select("#map").attr("viewBox", `0 0 ${MAP_W} ${mapH}`);
-  addHatch(svg, "hatch");  // for the cells left out of every number
-  const cells = d3.range(data.nlat * data.nlon);
-  // Row 0 is the southernmost latitude, so rows are drawn from the bottom up.
-  svg.append("g").attr("class", "cells").selectAll("rect").data(cells).join("rect")
-    .attr("x", (k) => x0(k % data.nlon)).attr("y", (k) => y0(Math.floor(k / data.nlon)))
-    .attr("width", cellW + 0.5).attr("height", cellH + 0.5)   // half a unit of overlap hides hairline gaps between cells
-    .classed("masked", (k) => data.maskedSet.has(k));
-
-  const px = (lon) => ((lon - (data.lon0 - data.step / 2)) / data.step) * cellW;
-  const py = (lat) => mapH - ((lat - (data.lat0 - data.step / 2)) / data.step) * cellH;
-  const path = d3.line().x((d) => px(d[0])).y((d) => py(d[1]));
-  svg.append("clipPath").attr("id", "frame").append("rect").attr("width", MAP_W).attr("height", mapH);
-  const lines = svg.append("g").attr("clip-path", "url(#frame)").attr("pointer-events", "none");
-  for (const cls of ["coast-halo", "coast"]) {
-    lines.append("g").selectAll("path").data(coast?.coordinates ?? []).join("path").attr("class", cls).attr("d", path);
-  }
+  const svg = d3.select("#map");
+  const { px, py } = drawMapBase(svg, "hatch", "frame");
 
   svg.append("rect").attr("class", "picked-halo");
   svg.append("rect").attr("class", "picked");
@@ -294,6 +281,28 @@ function buildMap(coast) {
   document.addEventListener("pointerdown", (event) => { if (state.tip && !event.target.closest("#map")) hideTip(); });
   // The tooltip is fixed to the window, so once the page scrolls it would sit over a different cell.
   addEventListener("scroll", () => { if (state.tip) hideTip(); }, { passive: true });
+}
+/** The grid cells, the hatch for the cells left out and the coastline of a map svg: section 1 and the burn-off map of
+ *  section 2 draw the same base. Each svg needs its own hatch and clip ids. Returns the projection from lon and lat. */
+export function drawMapBase(svg, hatchId, frameId) {
+  svg.attr("viewBox", `0 0 ${MAP_W} ${mapH}`);
+  addHatch(svg, hatchId);  // for the cells left out of every number
+  const cells = d3.range(data.nlat * data.nlon);
+  // Row 0 is the southernmost latitude, so rows are drawn from the bottom up.
+  svg.append("g").attr("class", "cells").selectAll("rect").data(cells).join("rect")
+    .attr("x", (k) => x0(k % data.nlon)).attr("y", (k) => y0(Math.floor(k / data.nlon)))
+    .attr("width", cellW + 0.5).attr("height", cellH + 0.5)   // half a unit of overlap hides hairline gaps between cells
+    .classed("masked", (k) => data.maskedSet.has(k));
+
+  const px = (lon) => ((lon - (data.lon0 - data.step / 2)) / data.step) * cellW;
+  const py = (lat) => mapH - ((lat - (data.lat0 - data.step / 2)) / data.step) * cellH;
+  const path = d3.line().x((d) => px(d[0])).y((d) => py(d[1]));
+  svg.append("clipPath").attr("id", frameId).append("rect").attr("width", MAP_W).attr("height", mapH);
+  const lines = svg.append("g").attr("clip-path", `url(#${frameId})`).attr("pointer-events", "none");
+  for (const cls of ["coast-halo", "coast"]) {
+    lines.append("g").selectAll("path").data(coastLines).join("path").attr("class", cls).attr("d", path);
+  }
+  return { px, py };
 }
 function x0(j) { return j * cellW; }
 function y0(i) { return mapH - (i + 1) * cellH; }
@@ -447,7 +456,7 @@ function writeIntro() {
     + `Earlier hours are left out because the mask misses much of the low cloud around sunrise, and a few scans are `
     + `missing, so some cells count one or two days fewer. `
     + `Coastline: Natural Earth. `
-    + `Sections 2 to 5 use the same product for every day of ${d3.extent(data.years).join(" to ")}, binned by Pacific local time.`;
+    + `Sections 2 to 6 use the same product for every day of ${d3.extent(data.years).join(" to ")}, binned by Pacific local time.`;
 }
 
 function render() {

@@ -2,6 +2,7 @@
 // or failed download never holds section 1 up.
 import { YEAR_FAILED } from "./app.js";
 import { loadYear, setYearStatus, showYearBodies } from "./year.js";
+import { buildBurn } from "./burn.js";
 import { buildSeason } from "./season.js";
 import { buildDaily } from "./daily.js";
 import { buildPlanner, showPlannerLayers } from "./planner.js";
@@ -12,6 +13,7 @@ export async function start() {
   try {
     const { layersReady } = await loadYear();
     showYearBodies();  // before drawing: label placement measures text, which needs the sections laid out
+    buildBurn();
     buildSeason();
     buildDaily();
     buildPlanner();
