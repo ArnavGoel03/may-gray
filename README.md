@@ -35,7 +35,15 @@ NOAA GOES-18 ABI Level 2 Clear Sky Mask (ABI-L2-ACMC, Pacific US sector), from t
   cells as `data/cloud.json`.
 - `data/places.json` holds the named places and which of them count as coastal and inland. It is the one list of places: the page reads it too, so section 1 needs this file as well as `data/cloud.json`.
 
-The mask counts any cloud, not only the marine layer.
+- `scripts/fetch_layer.py` downloads GOES-18 cloud top height (ABI-L2-ACHAC) or land surface temperature
+  (ABI-L2-LSTC) for the same grid, days and hours; the `fetch-layers-year` workflow builds
+  `achac_year_<year>.npz` and `lstc_year_<year>.npz` as run artifacts. Put them in `data/raw-layers/` (gitignored,
+  about 45 MB).
+- `scripts/export_layers.py` (`pnpm data:layers`) turns them, with the clear sky cubes, into `data/layers.bin`
+  (share of scans with low cloud, top under 3.5 km, and median clear-sky ground temperature in degrees F, by month,
+  hour and cell) and `data/layers.json`.
+
+The mask counts any cloud, not only the marine layer; the cloud top height separates the two.
 
 ## Run it
 
