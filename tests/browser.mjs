@@ -215,7 +215,12 @@ try {
   await page.mouse.up();
   check("a drag across the map does not pick", (await page.locator("#line-title").textContent()) === titleBeforeDrag);
   await page.mouse.move(2, 2);
-  const cellXY = ({ i, j }) => [box.x + ((j + 0.5) / GRID.nlon) * box.width, box.y + (1 - (i + 0.5) / GRID.nlat) * box.height];
+  // put the whole map in view just under the pinned hour bar, so the click lands whatever the header height
+  const barBottom = await page.evaluate(() => document.getElementById("timebar").getBoundingClientRect().bottom);
+  const mapTop = await page.evaluate(() => document.getElementById("map").getBoundingClientRect().top);
+  await page.evaluate((dy) => scrollBy(0, dy), mapTop - barBottom - 8);
+  const mapBox = await page.locator("#map").boundingBox();
+  const cellXY = ({ i, j }) => [mapBox.x + ((j + 0.5) / GRID.nlon) * mapBox.width, mapBox.y + (1 - (i + 0.5) / GRID.nlat) * mapBox.height];
   await page.mouse.click(...cellXY(MASKED_CELL));
   check("masked cell tooltip", (await page.locator("#tip").textContent()).includes("Not counted"));
   check("masked cell caption says so", (await page.locator("#line-caption").textContent()).includes("The picked cell itself is not counted"));

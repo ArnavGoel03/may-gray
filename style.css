@@ -1,40 +1,40 @@
 /* Design tokens: every colour, radius, shadow and space on this page is defined here once and read through var(). */
 :root {
-  --ink: hsl(222 28% 13%);
-  --ink-soft: hsl(222 20% 22%);
-  --muted: hsl(220 9% 40%);
-  --rule: hsl(220 14% 88%);
-  --bg: hsl(40 22% 96.5%);
+  --ink: hsl(240 3% 12%);
+  --ink-soft: hsl(240 2% 26%);
+  --muted: hsl(240 2% 43%);
+  --rule: hsl(240 6% 85%);
+  --bg: hsl(240 11% 96%);              /* Apple's light gray page; white panels sit on it without borders */
   --panel: hsl(0 0% 100%);
-  --panel-glass: hsl(0 0% 100% / 0.9);  /* pinned hour bar, over scrolling content */
-  --inset: hsl(220 14% 93.5%);          /* segmented-control well, slider track */
-  --accent: hsl(18 80% 42%);            /* the selected place, on the map and in the chart */
-  --accent-soft: hsl(18 85% 95%);
-  --coast: hsl(205 70% 40%);            /* the coastal average line; blue against orange stays distinct for colour-blind readers */
-  --inland: hsl(150 45% 32%);           /* the inland valleys line in the layers figure; a green, distinct from the blue coast and the orange pick for colour-blind readers */
-  --tip-bg: hsl(222 28% 13% / 0.94);
-  /* Cloud share ramp, read by app.js, which cuts it into ten bins of 10 points: pale sand = rarely cloudy, slate = cloudy most days. */
-  --cloud-0: hsl(44 52% 93%);
-  --cloud-100: hsl(215 18% 26%);
+  --panel-glass: hsl(0 0% 100% / 0.78);  /* pinned hour bar, over scrolling content */
+  --inset: hsl(240 6% 92%);             /* segmented-control well, slider track */
+  --accent: hsl(24 95% 44%);            /* the selected place, on the map and in the chart */
+  --accent-soft: hsl(28 100% 95%);
+  --coast: hsl(211 100% 42%);           /* the coastal average line; blue against orange stays distinct for colour-blind readers */
+  --inland: hsl(136 55% 32%);           /* the inland valleys line in the layers figure; a green, distinct from the blue coast and the orange pick for colour-blind readers */
+  --tip-bg: hsl(240 3% 12% / 0.92);
+  /* Cloud share ramp, read by app.js, which cuts it into ten bins of 10 points: near white = rarely cloudy, graphite = cloudy most days. */
+  --cloud-0: hsl(210 30% 97%);
+  --cloud-100: hsl(222 10% 24%);
   --cloud-mid: color-mix(in lab, var(--cloud-0), var(--cloud-100));  /* the middle step of the ramp: "other cloud" in the planner's day marks */
   --masked: hsl(220 9% 46%);            /* the hatch lines of cells left out of every number; neutral, so it never reads as the orange pick */
-  --band: hsl(18 70% 87%);              /* the May and June band behind the daily strip: clearly tinted, still lighter than any bar */
+  --band: hsl(28 95% 89%);              /* the May and June band behind the daily strip: clearly tinted, still lighter than any bar */
   --land: hsl(36 22% 82%);              /* land in the marine layer figure */
-  --map-bg: hsl(220 15% 92%);
+  --map-bg: hsl(240 6% 90%);
   --halo: hsl(0 0% 100%);
-  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --font-display: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", system-ui, "Segoe UI", Roboto, sans-serif;
+  --font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", system-ui, "Segoe UI", Roboto, sans-serif;  /* one family, as on Apple pages; headings differ by size and weight only */
   /* radius scale; a nested corner is its parent's radius minus the inset between them */
-  --r-sm: 6px;
-  --r-md: 10px;
-  --r-lg: 16px;
+  --r-sm: 8px;
+  --r-md: 12px;
+  --r-lg: 20px;
   --r-pill: 999px;
   --seg-pad: 3px;                       /* inset of a segmented control's options inside its well */
-  --pad: 16px;                          /* panel padding */
+  --pad: 20px;                          /* panel padding */
   --gap: 20px;                          /* space between panels */
-  --shadow-md: 0 1px 2px hsl(220 30% 20% / 0.05), 0 6px 20px -8px hsl(220 30% 20% / 0.14);
+  --shadow-md: 0 1px 2px hsl(240 10% 10% / 0.06), 0 3px 10px -4px hsl(240 10% 10% / 0.08);
   --shadow-lg: 0 8px 28px -6px hsl(220 30% 15% / 0.32);
-  --shadow-bar: 0 10px 30px -18px hsl(220 30% 20% / 0.35);
+  --shadow-bar: 0 10px 30px -18px hsl(240 10% 10% / 0.25);
   --page: 1280px;                       /* widest the page grows; beyond this the margins grow instead */
   --measure: 46rem;                     /* reading width for prose */
   --bar-top: 10px;                      /* gap above the pinned hour bar */
@@ -52,7 +52,7 @@
 html { -webkit-text-size-adjust: 100%; scroll-padding-top: var(--bar-clear); }
 body {
   margin: 0 auto; max-width: var(--page); padding: 28px 24px 24px;
-  background: var(--bg); color: var(--ink); font: 16px/1.5 var(--font-sans);
+  background: var(--bg); color: var(--ink); font: 17px/1.47 var(--font-sans); letter-spacing: -0.01em;
   -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
 }
 .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -61,17 +61,15 @@ a { color: var(--coast); }
 .jump a, footer a { display: inline-block; padding: 4px 0; }  /* a 24 px press target, not just the text line */
 
 /* Header */
-header { margin-bottom: 18px; }
+header { margin: 24px 0 28px; }
 .tag {
-  display: inline-flex; align-items: center; gap: 8px; margin: 0 0 10px; color: var(--accent);
-  font-size: 0.75rem; font-weight: 650; text-transform: uppercase; letter-spacing: 0.12em;
+  margin: 0 0 8px; color: var(--accent); font-size: 1.05rem; font-weight: 600;
 }
-.tag::before { content: ""; width: 22px; height: 2px; background: currentColor; border-radius: var(--r-pill); }
 h1 {
-  margin: 0 0 10px; font-family: var(--font-display); font-weight: 600; font-size: clamp(1.8rem, 1.1rem + 2.4vw, 2.8rem);
-  line-height: 1.12; letter-spacing: -0.015em; text-wrap: balance;
+  margin: 0 0 10px; font-family: var(--font-display); font-weight: 700; font-size: clamp(2.2rem, 1.2rem + 3.4vw, 3.8rem);
+  line-height: 1.06; letter-spacing: -0.03em; text-wrap: balance;
 }
-.lede { margin: 0 0 8px; font-size: 1.1rem; line-height: 1.5; max-width: var(--measure); text-wrap: pretty; }
+.lede { margin: 6px 0 10px; font-size: 1.3rem; line-height: 1.4; letter-spacing: -0.015em; color: var(--ink-soft); max-width: var(--measure); text-wrap: pretty; }
 .howto { margin: 0; font-size: 0.95rem; color: var(--ink-soft); max-width: var(--measure); text-wrap: pretty; }
 .jump { margin: 8px 0 0; font-size: 0.9rem; }
 .status { margin: 8px 0 0; font-size: 0.9rem; color: var(--muted); }
@@ -83,7 +81,7 @@ h1 {
   display: grid; grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: "hour play years" "ticks . .";
   align-items: center; column-gap: 14px; row-gap: 2px;
   margin: 0 0 var(--gap); padding: 12px var(--pad) 8px;
-  background: var(--panel-glass); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  background: var(--panel-glass); backdrop-filter: saturate(180%) blur(20px); -webkit-backdrop-filter: saturate(180%) blur(20px);
   border-radius: var(--r-lg); box-shadow: var(--shadow-bar), 0 0 0 1px var(--rule);
 }
 .hour-ctl { grid-area: hour; display: grid; grid-template-columns: minmax(var(--out-w), max-content) minmax(0, 1fr); align-items: center; gap: var(--out-gap); }
@@ -128,17 +126,16 @@ input[type="range"]:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 3px var(
 .seg input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 1px; }
 
 /* Story steps */
-.step { margin: 0 0 var(--gap); }
+.step { margin: 0 0 calc(var(--gap) * 2); }
 h2 {
-  display: flex; align-items: baseline; gap: 10px; margin: 0 0 12px;
-  font-family: var(--font-display); font-weight: 600; font-size: 1.4rem; line-height: 1.25; text-wrap: balance;
+  display: flex; align-items: baseline; gap: 12px; margin: 0 0 14px;
+  font-family: var(--font-display); font-weight: 700; font-size: 1.9rem; line-height: 1.15; letter-spacing: -0.025em; text-wrap: balance;
 }
 .num {
-  flex: none; display: inline-grid; place-items: center; width: 1.6rem; height: 1.6rem; translate: 0 -0.1em;
-  font: 650 0.85rem var(--font-sans); color: var(--panel); background: var(--accent); border-radius: var(--r-pill);
+  flex: none; color: var(--muted); font-weight: 600; font-variant-numeric: tabular-nums;  /* a quiet numeral, not a badge */
 }
 .views { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: var(--gap); align-items: start; }
-figure { margin: 0; padding: var(--pad); background: var(--panel); border-radius: var(--r-lg); box-shadow: var(--shadow-md); }
+figure { margin: 0; padding: var(--pad); background: var(--panel); border-radius: var(--r-lg); }  /* white on the gray page, no shadow */
 figcaption { margin-top: 10px; font-size: 0.9rem; line-height: 1.5; color: var(--ink-soft); text-wrap: pretty; }
 svg { display: block; width: 100%; height: auto; }
 
@@ -215,8 +212,11 @@ figure h3 { margin: 0 0 8px; font-size: 1.05rem; line-height: 1.3; text-wrap: ba
 .step > .status { margin: 0 0 12px; }
 .field { display: inline-flex; flex-direction: column; gap: 4px; margin: 0 var(--gap) 12px 0; font-size: 0.85rem; font-weight: 600; color: var(--ink-soft); }
 select {
-  min-width: 9rem; padding: 6px 10px; font: 500 0.95rem var(--font-sans); color: var(--ink); background: var(--panel);
-  border: 1px solid var(--rule); border-radius: var(--r-sm);
+  min-width: 9rem; padding: 8px 34px 8px 12px; font: 500 0.95rem var(--font-sans); color: var(--ink); cursor: pointer;
+  -webkit-appearance: none; appearance: none; border: 1px solid var(--rule); border-radius: var(--r-md);
+  /* a drawn chevron in place of the platform arrow: two half-filled squares meeting at a point */
+  background: linear-gradient(45deg, transparent 50%, var(--muted) 50%) calc(100% - 17px) 55% / 5px 5px no-repeat,
+              linear-gradient(135deg, var(--muted) 50%, transparent 50%) calc(100% - 12px) 55% / 5px 5px no-repeat, var(--panel);
 }
 .years + svg { margin-top: 12px; }
 #strip + .scale { margin-top: 10px; }
@@ -276,13 +276,11 @@ select {
 .cross { max-width: 36rem; }
 .cross .sky { fill: var(--map-bg); }
 .cross .damp { fill: var(--coast); fill-opacity: 0.14; }
-.cross .cloud-edge { fill: var(--muted); stroke: var(--muted); stroke-width: 3; }
-.cross .cloud-fill { fill: var(--panel); }
+.cross .cloud-fill { fill: var(--cloud-mid); }  /* one flat slab, drawn like the gray on the maps */
 .cross .land { fill: var(--land); }
 .cross .sea { fill: var(--coast); fill-opacity: 0.4; }
 .cross .lid { stroke: var(--accent); stroke-width: 2; stroke-dasharray: 6 4; }
 .cross .sun { fill: var(--accent); }
-.cross .sun-ray { stroke: var(--accent); stroke-width: 2.5; stroke-linecap: round; }
 .cross .clear-arrow { stroke: var(--ink); stroke-width: 2; }
 .cross .arrow-head { fill: var(--ink); }
 .cross .fig-label { font: 600 15px var(--font-sans); fill: var(--ink); paint-order: stroke; stroke: var(--halo); stroke-width: 4; stroke-linejoin: round; }

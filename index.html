@@ -117,17 +117,15 @@
       <figure class="cross">
         <svg viewBox="0 0 520 300" role="img" aria-label="Cross-section from the cold ocean on the left to warm land on the right: low cloud sits under a layer of warmer air and clears from its inland edge first as the land heats up.">
           <defs>
-            <g id="deck"><circle cx="40" cy="152" r="20" /><circle cx="80" cy="145" r="24" /><circle cx="125" cy="150" r="22" /><circle cx="165" cy="143" r="26" /><circle cx="210" cy="148" r="24" /><circle cx="255" cy="144" r="24" /><circle cx="295" cy="152" r="20" /><circle cx="325" cy="160" r="14" /></g>
+            <path id="deck" d="M24,150C24,132 44,124 70,124H290C318,124 336,138 336,156C336,170 322,178 300,178H60C38,178 24,168 24,150Z" />
             <marker id="arrowhead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="arrow-head" /></marker>
           </defs>
           <rect class="sky" width="520" height="300" />
           <path class="damp" d="M0,135H280Q335,140 345,175L200,200H0Z" />
-          <use href="#deck" class="cloud-edge" />
           <use href="#deck" class="cloud-fill" />
           <path class="land" d="M200,200C270,196 360,150 520,112V300H200Z" />
           <rect class="sea" y="200" width="200" height="100" />
           <line class="lid" x1="0" y1="78" x2="400" y2="78" />
-          <line class="sun-ray" x1="440" y1="12" x2="440" y2="18" /><line class="sun-ray" x1="470" y1="40" x2="464" y2="40" /><line class="sun-ray" x1="410" y1="40" x2="416" y2="40" /><line class="sun-ray" x1="461" y1="19" x2="457" y2="23" /><line class="sun-ray" x1="419" y1="19" x2="423" y2="23" />
           <circle class="sun" cx="440" cy="40" r="16" />
           <line class="clear-arrow" x1="345" y1="112" x2="262" y2="112" marker-end="url(#arrowhead)" />
           <text class="fig-label" x="8" y="68">Warm air above (the lid)</text>
