@@ -26,6 +26,11 @@ export function buildSeason() {
   months = meta.months;
   hours = meta.hours;
   shown.hour = hours[0];
+  // a fallback font can set the hour labels wider than the margin: grow it to the widest, measured in the browser
+  const probe = d3.select(`#${panels[0].id}`).append("text").attr("class", "axis");
+  const widest = d3.max(hours, (hr) => probe.text(hourLabel(hr)).node().getComputedTextLength());
+  probe.remove();
+  MARGIN.left = Math.max(MARGIN.left, Math.ceil(widest) + 6 + EDGE);
   const w = MARGIN.left + months.length * CELL.w + MARGIN.right, h = MARGIN.top + hours.length * CELL.h + MARGIN.bottom;
   for (const p of panels) {
     const svg = d3.select(`#${p.id}`).attr("viewBox", `0 0 ${w} ${h}`);

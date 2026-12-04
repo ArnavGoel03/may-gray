@@ -94,7 +94,7 @@ function draw() {
     s.append("line").attr("class", "marker").attr("x1", hx).attr("x2", hx).attr("y1", MARGIN.top - 12).attr("y2", rowTop(0) + ROW.h);
     const t = s.append("text").attr("class", "note").text(HILARY.label).attr("y", MARGIN.top - 16);
     const w = t.node().getComputedTextLength();
-    t.attr("text-anchor", hx + w + EDGE > width ? "end" : "start").attr("x", hx + w + EDGE > width ? hx + 2 : hx - 2);
+    t.attr("text-anchor", "start").attr("x", Math.max(Math.min(hx - 2, width - w - EDGE), EDGE));  // slid back inside, still over the marker
   }
   s.append("rect").attr("class", "cursor").attr("height", ROW.h).attr("visibility", "hidden");
   geo = { step, bar, rowTop, x };
