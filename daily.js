@@ -3,7 +3,7 @@
 import { $, binColor, buildSeg, pct, showTip, hideTip, drawLegend, addHatch, setText, setLive } from "./app.js";
 import { meta, STORY, NO_READING } from "./year.js";
 
-const SERIES = [
+export const SERIES = [
   { value: "coast", label: "Coast", name: "coast" },
   { value: "inland", label: "Inland valleys", name: "inland valleys" },
   { value: "county", label: "Whole county", name: "whole county" },
@@ -44,7 +44,8 @@ export function buildDaily() {
     .on("blur", () => { cur = null; byPointer = false; show(); })
     .on("keydown", key);
   addEventListener("scroll", () => hideTip(TIP), { passive: true });
-  new ResizeObserver(() => { if ($("strip").clientWidth !== width) draw(); }).observe($("strip"));
+  // A width of 0 (the strip is mid-layout or hidden) would give the bars a negative width: wait for the next size.
+  new ResizeObserver(() => { const w = $("strip").clientWidth; if (w && w !== width) draw(); }).observe($("strip"));
   draw();
 }
 
