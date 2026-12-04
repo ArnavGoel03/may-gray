@@ -1,0 +1,36 @@
+name: fetch-layers-year
+# Final page: GOES-18 cloud top height (ACHAC) and land surface temperature (LSTC) for all twelve months, same grid,
+# days and hours as fetch-clear-sky-year. Runs on a push to the layers branch (or by hand); results stay as run
+# artifacts (7 days) and are not committed. Download with: gh run download <run id>
+on:
+  push:
+    branches: [layers]
+    paths: [scripts/fetch_layer.py, scripts/fetch_acm.py, .github/workflows/fetch-layers-year.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        product: [ACHAC, LSTC]
+        year: [2023, 2024, 2025]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install numpy h5py
+      - env:
+          PRODUCT: ${{ matrix.product }}
+          YEAR: ${{ matrix.year }}
+        working-directory: scripts
+        run: python fetch_layer.py --product "$PRODUCT" --year "$YEAR" --from-month 1 --to-month 12 --last-hour 24 --out "../${PRODUCT,,}_year_$YEAR.npz"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.product }}_year_${{ matrix.year }}
+          path: "*_year_${{ matrix.year }}.npz"
+          retention-days: 7

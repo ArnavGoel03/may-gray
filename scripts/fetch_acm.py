@@ -46,11 +46,11 @@ def get(url, timeout=60):
             time.sleep(2 ** attempt)
 
 
-def first_key(day, hour):
+def first_key(day, hour, product=PRODUCT):
     if hour == 24:  # 24 means 00 UTC of the next day
         day, hour = day + dt.timedelta(1), 0
     doy = day.timetuple().tm_yday
-    prefix = f"{PRODUCT}/{day.year}/{doy:03d}/{hour:02d}/"
+    prefix = f"{product}/{day.year}/{doy:03d}/{hour:02d}/"
     xml = get(f"{BUCKET}/?list-type=2&prefix={prefix}").decode()
     keys = sorted(re.findall(r"<Key>([^<]+\.nc)</Key>", xml))
     return keys[0] if keys else ""
