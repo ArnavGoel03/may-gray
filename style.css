@@ -11,10 +11,12 @@
   --accent: hsl(18 80% 42%);            /* the selected place, on the map and in the chart */
   --accent-soft: hsl(18 85% 95%);
   --coast: hsl(205 70% 40%);            /* the coastal average line; blue against orange stays distinct for colour-blind readers */
+  --inland: hsl(150 45% 32%);           /* the inland valleys line in the layers figure; a green, distinct from the blue coast and the orange pick for colour-blind readers */
   --tip-bg: hsl(222 28% 13% / 0.94);
   /* Cloud share ramp, read by app.js, which cuts it into ten bins of 10 points: pale sand = rarely cloudy, slate = cloudy most days. */
   --cloud-0: hsl(44 52% 93%);
   --cloud-100: hsl(215 18% 26%);
+  --cloud-mid: color-mix(in lab, var(--cloud-0), var(--cloud-100));  /* the middle step of the ramp: "other cloud" in the planner's day marks */
   --masked: hsl(220 9% 46%);            /* the hatch lines of cells left out of every number; neutral, so it never reads as the orange pick */
   --band: hsl(18 70% 87%);              /* the May and June band behind the daily strip: clearly tinted, still lighter than any bar */
   --land: hsl(36 22% 82%);              /* land in the marine layer figure */
@@ -234,6 +236,11 @@ select {
 .plan-detail { margin: 10px 0 0; color: var(--ink-soft); }
 .marks i { display: inline-block; width: 18px; height: 18px; margin-right: 6px; border: 2px solid var(--coast); border-radius: var(--r-pill); }
 .marks i.on { background: var(--coast); }
+/* with the layers loaded the marks are ramp steps: clear lightest, low gray darkest, other cloud between */
+.marks.split i { border-color: var(--muted); }
+.marks.split i.on { background: var(--cloud-0); }
+.marks.split i.low { background: var(--cloud-100); }
+.marks.split i.other { background: var(--cloud-mid); }
 .plan-charts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gap); align-items: start; }
 .rows .row { cursor: pointer; }
 .rows .row:focus-visible { outline: none; }
@@ -246,6 +253,20 @@ select {
 .rows .label, .rows .value { fill: var(--ink-soft); }
 .rows .row.on .label { font-weight: 700; fill: var(--ink); }
 .rows .best { font-weight: 650; fill: var(--ink); }
+#layers-intro { margin-top: var(--gap); }  /* the cross-section figure sits right above it */
+.layers .years { margin-bottom: 12px; }
+.layers .seg { display: flex; flex-wrap: wrap; }  /* twelve months do not fit one row on a phone */
+.layer-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap); margin-bottom: 10px; }
+.layer { aspect-ratio: 420 / 240; }  /* the viewBox layers.js draws, so the figure does not jump when it appears */
+.layer text { font: 11px var(--font-sans); fill: var(--muted); }
+.layer .grid line { stroke: var(--rule); }
+.layer path { fill: none; stroke-width: 2.6; stroke-linejoin: round; stroke-linecap: round; }
+.layer .coast { --line: var(--coast); }
+.layer .inland { --line: var(--inland); }
+.layer .series path { stroke: var(--line); }
+.layer .coast path { stroke-dasharray: 7 4; }  /* dashed as well as blue, as in section 1, so the two lines differ without colour */
+.layer .series circle { fill: var(--line); }
+.layer .series text { fill: var(--line); font-weight: 650; }
 .cross { max-width: 36rem; }
 .cross .sky { fill: var(--map-bg); }
 .cross .damp { fill: var(--coast); fill-opacity: 0.14; }
@@ -270,7 +291,7 @@ footer { margin-top: 36px; padding-top: 16px; border-top: 1px solid var(--rule);
 footer p { margin: 0 0 4px; max-width: 96ch; }
 
 @media (max-width: 900px) {
-  .views, .plan-charts { grid-template-columns: minmax(0, 1fr); }
+  .views, .plan-charts, .layer-pair { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 640px) {
   body { padding: 20px 14px 20px; }
@@ -280,7 +301,7 @@ footer p { margin: 0 0 4px; max-width: 96ch; }
   #map .place-label { font-size: 28px; }                      /* the map is drawn 1010 units wide, so text shrinks with it */
   #line text { font-size: 14px; }
   .heat-pair { grid-template-columns: minmax(0, 1fr); }
-  .heat text, .rows text { font-size: 13px; }                 /* the drawings are 340 to 412 units wide, so text shrinks with them */
+  .heat text, .rows text, .layer text { font-size: 13px; }                 /* the drawings are 340 to 412 units wide, so text shrinks with them */
 }
 /* Very narrow (a 320 px phone, or 400% zoom): the slider gets its own full-width row, and the years may wrap. */
 @media (max-width: 400px) {
@@ -298,7 +319,7 @@ html.bar-static .timebar { position: static; }
 /* Windows high contrast: the map, legend and chart colours are the data, so they keep their own colours, and the
    picked year gets an outline because its white pill is removed. */
 @media (forced-colors: active) {
-  #map, .scale, #line, .heat, #strip, .cross { forced-color-adjust: none; }
+  #map, .scale, #line, .heat, #strip, .cross, .layer { forced-color-adjust: none; }
   .seg input:checked + span { outline: 2px solid Highlight; }
   #play { border: 1px solid ButtonText; }
   input[type="range"]::-webkit-slider-runnable-track { background: CanvasText; }

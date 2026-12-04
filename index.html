@@ -121,11 +121,24 @@
           <text class="fig-label" x="300" y="236">Land heats up</text>
         </svg>
       </figure>
+      <!-- the layers figure is worded and shown by layers.js, only when data/layers.bin has loaded -->
+      <p class="prose" id="layers-intro" hidden></p>
+      <figure class="layers" id="layers" hidden>
+        <fieldset class="years">
+          <legend class="vh">Month to show</legend>
+          <div class="seg" id="layers-months"></div>
+        </fieldset>
+        <div class="layer-pair">
+          <div class="panel"><h3>Low gray</h3><svg id="layers-low" class="layer" role="img"></svg></div>
+          <div class="panel"><h3>Ground temperature on clear scans</h3><svg id="layers-ground" class="layer" role="img"></svg></div>
+        </div>
+        <figcaption id="layers-caption" aria-live="polite"></figcaption>
+      </figure>
     </section>
 
     <section class="step" aria-labelledby="s5">
       <h2 id="s5"><span class="num">5</span> Plan around it</h2>
-      <p class="prose">Choose a place, a month and an hour to see how often the sky there was clear in 2023 to 2025. This counts the past three years. It is not a forecast, and the satellite counts any cloud, including thin high cloud.</p>
+      <p class="prose">Choose a place, a month and an hour to see how often the sky there was clear in 2023 to 2025. This counts the past three years. <span id="plan-forecast">It is not a forecast, and the satellite counts any cloud, including thin high cloud.</span></p>
       <p class="status year-status">Loading the full-year data.</p>
       <div class="year-body" hidden>
         <div class="plan-controls">
@@ -137,6 +150,8 @@
           <p class="plan-head" id="plan-head" aria-live="polite"></p>
           <div class="marks" id="plan-marks" aria-hidden="true"></div>
           <p class="plan-detail" id="plan-detail"></p>
+          <p class="plan-detail" id="plan-layers" hidden></p>  <!-- these two lines are filled by planner.js only when the layers have loaded -->
+          <p class="plan-detail" id="plan-ground" hidden></p>
         </figure>
         <div class="plan-charts">
           <figure><h3>By hour</h3><svg id="plan-by-hour" class="rows" role="group" aria-label="Share of days clear by hour of day. Each row is a button that sets the hour."></svg><figcaption id="plan-by-hour-caption"></figcaption></figure>

@@ -1,18 +1,24 @@
 // Section 5: pick a place, a month and an hour, and see how often the sky was clear (100 minus the share cloudy).
 /* global d3 */
 import { $, hourLabel, pct, state, PLACES, PICKED, at, pickPlace, onPick, setText } from "./app.js";
-import { meta, cloudy, clearOf, monthName, monthShort, plan, setPlan, onPlan, argBest, placeName, daysOfTen, OF_TEN, NO_READING } from "./year.js";
+import { meta, hasLayers, lowShare, groundF, cloudy, clearOf, monthName, monthShort, plan, setPlan, onPlan, argBest, placeName, daysOfTen, OF_TEN, NO_READING } from "./year.js";
 
 // Each small chart is one row per option: a label, then the bar or dot, then its value and, for the best row, "Best: ...".
 const CHART = { w: 340, row: 22, top: 4, bar: 14, track: 110 };
 const RING = 2;  // the focus ring's stroke width in style.css
 const LABEL_W = { hour: 54, month: 46, place: 114 };  // widths of the row labels, in chart units
+const SPLIT_INTRO = "It is not a forecast. The ten marks split cloudy days into the low marine layer and higher cloud.";  // replaces the intro's last sentence when the layers loaded
 
 export function buildPlanner() {
   fillSelect("plan-month", meta.months.map((m) => ({ value: m, text: monthName(m) })), plan.month, (v) => setPlan({ month: +v }));
   fillSelect("plan-hour", meta.hours.map((h) => ({ value: h, text: hourLabel(h) })), plan.hour, (v) => setPlan({ hour: +v }));
   for (const id of ["plan-place", "season-place"]) {
     $(id).addEventListener("change", (e) => { if (e.target.value !== PICKED) pickPlace(e.target.value); });
+  }
+  if (hasLayers()) {
+    $("plan-forecast").textContent = SPLIT_INTRO;
+    d3.select("#plan-marks").classed("split", true);
+    for (const id of ["plan-layers", "plan-ground"]) $(id).hidden = false;
   }
   onPlan(update);
   onPick(update);
@@ -34,6 +40,8 @@ function syncPlaceSelects() {
   }
 }
 
+const NO_SPLIT = "Not enough scans to split the cloud by height.";
+const NO_GROUND = "Too few clear scans to read the ground.";
 const clearAt = (month, hour, c) => clearOf(cloudy(month, hour, c));
 
 function update() {
@@ -46,7 +54,16 @@ function update() {
   const k = Number.isNaN(clear) ? 0 : daysOfTen(clear);
   setText(head, Number.isNaN(clear) ? `${place}, ${monthName(month)}, ${hourLabel(hour)}.` : `${place}, ${monthName(month)}, ${hourLabel(hour)}: clear on about ${k} of ${OF_TEN} days.`);
   setText(detail, Number.isNaN(clear) ? NO_READING : `${pct(clear)} clear, from ${meta.monthDays[month - 1]} days.`);
-  d3.select("#plan-marks").selectAll("i").data(d3.range(OF_TEN)).join("i").classed("on", (d) => d < k);
+  // Of the days that were not clear, the low marine layer takes its share first; the rest is other cloud.
+  const low = hasLayers() ? lowShare(month, hour, here) : NaN;
+  const m = Number.isNaN(clear) || Number.isNaN(low) ? NaN : Math.min(OF_TEN - k, daysOfTen(low)), o = OF_TEN - k - m;
+  d3.select("#plan-marks").selectAll("i").data(d3.range(OF_TEN)).join("i")
+    .classed("on", (d) => d < k).classed("low", (d) => d >= k && d < k + m).classed("other", (d) => d >= k + m);
+  if (hasLayers()) {
+    const ground = groundF(month, hour, here);
+    setText($("plan-layers"), Number.isNaN(m) ? NO_SPLIT : `Low marine cloud on about ${m} of ${OF_TEN} days, other cloud on about ${o} of ${OF_TEN}.`);
+    setText($("plan-ground"), Number.isNaN(ground) ? NO_GROUND : `Ground on clear days at this hour: about ${ground} degrees F.`);
+  }
 
   // By hour
   const hourRows = meta.hours.map((h) => ({ key: h, label: hourLabel(h), clear: clearAt(month, h, here), on: h === hour, set: () => setPlan({ hour: h }) }));

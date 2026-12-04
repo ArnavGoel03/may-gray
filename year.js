@@ -4,6 +4,10 @@
 import { data, state, COASTAL, PICKED, at, boxAverage } from "./app.js";
 
 export let meta, cube;
+// The cloud top height and ground temperature planes (data/layers.bin and layers.json). Optional: null when they failed
+// to load or do not match the year data, and every reading above still works without them.
+export let layerMeta = null, layerCube = null;
+export const hasLayers = () => layerMeta !== null;
 const FIRST_MONTH = 1;  // months are numbered from 1 in year.json
 // The story's own examples, defined once: May and June are the gray months, June is the month the takeaway and the
 // planner open on, 8 AM is the early hour on the coast and 10 AM the later one in the valleys.
@@ -13,7 +17,7 @@ export const daysOfTen = (clear) => Math.round(clear / (100 / OF_TEN));
 const PLAN_DEFAULT = { month: STORY.month, hour: STORY.lateHour };
 
 export async function loadYear() {
-  const [m, buf] = await Promise.all([d3.json("data/year.json"), d3.buffer("data/year.bin")]);
+  const [m, buf, layers] = await Promise.all([d3.json("data/year.json"), d3.buffer("data/year.bin"), fetchLayers()]);
   const bytes = new Uint8Array(buf);
   // One byte per month, hour and cell, on the same grid as cloud.json: anything else is a different export.
   if (m.nlat !== data.nlat || m.nlon !== data.nlon || bytes.length !== m.months.length * m.hours.length * m.nlat * m.nlon) {
@@ -25,6 +29,30 @@ export async function loadYear() {
   }
   meta = m;
   cube = bytes;
+  acceptLayers(layers);
+}
+
+/** The layer files, or null when either request fails: a missing layer never fails the year data or section 1. */
+async function fetchLayers() {
+  try {
+    const [m, buf] = await Promise.all([d3.json("data/layers.json"), d3.buffer("data/layers.bin")]);
+    return { m, bytes: new Uint8Array(buf) };
+  } catch (err) {
+    console.warn("layers not loaded", err);
+    return null;
+  }
+}
+/** Keeps the layers only when they sit on the same grid, months and hours as the year data and the file is the right length. */
+function acceptLayers(layers) {
+  const m = layers?.m;
+  const same = (a, b) => a?.length === b.length && a.every((v, k) => v === b[k]);
+  if (!m || m.nlat !== data.nlat || m.nlon !== data.nlon || !same(m.months, meta.months) || !same(m.hours, meta.hours)
+    || !["low", "ground"].every((p) => m.planes?.includes(p)) || layers.bytes.length !== m.planes.length * m.months.length * m.hours.length * m.nlat * m.nlon) {
+    if (m) console.warn("layers.bin does not match layers.json and year.json");
+    return;
+  }
+  layerMeta = m;
+  layerCube = layers.bytes;
 }
 
 const monthDate = (month) => new Date(Date.UTC(2000, month - 1, 1));  // the year is irrelevant: only the name is used
@@ -43,6 +71,21 @@ const boxCloudy = (month, hour, c) => boxAverage(c.i, c.j, (a, b) => cell(month,
 // Rounded once, here: every page figure is this whole number, and clear is 100 minus it, so the two always add up to 100.
 export const cloudy = (month, hour, c) => Math.round(boxCloudy(month, hour, c));
 export const coastCloudy = (month, hour) => Math.round(d3.mean(COASTAL, (n) => boxCloudy(month, hour, at(n))) ?? NaN);
+
+/** A layer reading (percent of scans, or degrees F) for one cell, month and local hour, or NaN when it has no value. */
+function layerCell(plane, month, hour, i, j) {
+  const cells = data.nlat * data.nlon, size = layerMeta.months.length * layerMeta.hours.length * cells;
+  const k = layerMeta.planes.indexOf(plane) * size + ((month - layerMeta.months[0]) * layerMeta.hours.length + (hour - layerMeta.hours[0])) * cells + i * data.nlon + j;
+  return layerCube[k] === layerMeta.noValue ? NaN : layerCube[k];
+}
+const boxLayer = (plane, month, hour, c) => boxAverage(c.i, c.j, (a, b) => layerCell(plane, month, hour, a, b));
+// Rounded once, where the reading is made, as the cloudy share is.
+/** Share of scans with a low cloud deck (percent) at a place or picked cell, or NaN. */
+export const lowShare = (month, hour, c) => Math.round(boxLayer("low", month, hour, c));
+/** Median ground temperature on clear scans (degrees F) at a place or picked cell, or NaN. */
+export const groundF = (month, hour, c) => Math.round(boxLayer("ground", month, hour, c));
+/** The mean of a layer over several named places (the coast, the inland valleys), unrounded, or NaN when none has a reading. */
+export const groupLayer = (plane, names, month, hour) => d3.mean(names, (n) => boxLayer(plane, month, hour, at(n))) ?? NaN;
 
 /** The index of the largest (or smallest) finite value, or -1 when there is none. */
 export const argBest = (vals, sign) => vals.reduce((best, v, k) => (Number.isNaN(v) || (best >= 0 && sign * (v - vals[best]) <= 0) ? best : k), -1);
