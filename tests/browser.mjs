@@ -21,6 +21,9 @@ const SUBPATH = "/may-gray/";         // GitHub Pages serves the site under this
 const YB = new Uint8Array(await readFile(join(ROOT, "data", "year.bin")));
 const YJ = JSON.parse(await readFile(join(ROOT, "data", "year.json"), "utf8"));
 const PL = JSON.parse(await readFile(join(ROOT, "data", "places.json"), "utf8"));
+// Cloud top height and ground temperature planes, read here with code of its own: plane after plane, laid out like year.bin.
+const LB = new Uint8Array(await readFile(join(ROOT, "data", "layers.bin")));
+const LJ = JSON.parse(await readFile(join(ROOT, "data", "layers.json"), "utf8"));
 const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const HOUR_NAMES = Object.fromEntries(YJ.hours.map((h) => [h, h === 12 ? "noon" : `${h % 12 || 12} ${h < 12 ? "AM" : "PM"}`]));
 const FULL_YEAR_FAILED = "The full-year data could not be loaded. Reload to try again.";
@@ -37,6 +40,24 @@ function boxRaw(place, month, hour) {
   return vals.length ? mean(vals) : NaN;
 }
 // The page rounds the cloudy share once and takes clear as 100 minus it, so these are whole numbers too.
+/** The index of one cell of a layers.bin plane, for month 1 to 12 and hour 8 to 16. */
+const layerIndex = (plane, month, hour, i, j) => LJ.planes.indexOf(plane) * LJ.months.length * LJ.hours.length * LJ.nlat * LJ.nlon
+  + ((month - 1) * LJ.hours.length + (hour - LJ.hours[0])) * LJ.nlat * LJ.nlon + i * LJ.nlon + j;
+/** The 3 x 3 box around a place, as [i, j] pairs. */
+const boxCells = (place) => {
+  const [lat, lon] = PL.places[place], ci = rnd((lat - YJ.lat0) / YJ.step), cj = rnd((lon - YJ.lon0) / YJ.step);
+  return [-1, 0, 1].flatMap((di) => [-1, 0, 1].map((dj) => [ci + di, cj + dj]));
+};
+/** A layer reading of one place (the mean of its box, unrounded), or NaN when no cell has one. */
+function layerBox(plane, place, month, hour) {
+  const vals = boxCells(place).map(([i, j]) => LB[layerIndex(plane, month, hour, i, j)]).filter((v) => v !== LJ.noValue);
+  return vals.length ? mean(vals) : NaN;
+}
+/** A layer reading averaged over several places, unrounded, skipping places with no reading. */
+function layerGroup(plane, places, month, hour) {
+  const vals = places.map((n) => layerBox(plane, n, month, hour)).filter((v) => !Number.isNaN(v));
+  return vals.length ? mean(vals) : NaN;
+}
 const boxCloudy = (place, month, hour) => rnd(boxRaw(place, month, hour));
 const coastCloudy = (m, h) => rnd(mean(PL.coastal.map((n) => boxRaw(n, m, h))));
 const range = (a, b) => Array.from({ length: b - a + 1 }, (_, k) => a + k);
@@ -274,7 +295,7 @@ try {
   check("the write-up heading is not under the pinned bar", under >= 0, `${under}px`);
   await phone.screenshot({ path: join(SHOTS, "phone.png"), fullPage: true });
   for (const [n, id] of [[2, "s2"], [3, "s3"], [4, "s4"], [5, "s5"], [6, "s6"]]) await phone.locator(`section[aria-labelledby=${id}]`).screenshot({ path: join(SHOTS, `section-${n}-390.png`) });
-  const phoneClipped = await phone.$$eval("#heat-place text, #heat-coast text, #strip text, .rows text", (ts) => ts.filter((t) => {
+  const phoneClipped = await phone.$$eval("#heat-place text, #heat-coast text, #strip text, .rows text, .layer text", (ts) => ts.filter((t) => {
     const box = t.ownerSVGElement.getBoundingClientRect(), r = t.getBoundingClientRect();
     return r.left < box.left - 0.5 || r.right > box.right + 0.5;
   }).map((t) => t.textContent));
@@ -522,6 +543,13 @@ try {
     const clear = 100 - boxCloudy(place, month, hour);
     check(`planner headline: ${place}, ${MONTH_NAMES[month - 1]}, ${HOUR_NAMES[hour]}`, (await text("#plan-head")) === `${place}, ${MONTH_NAMES[month - 1]}, ${HOUR_NAMES[hour]}: clear on about ${rnd(clear / 10)} of 10 days.`, await text("#plan-head"));
     check(`planner detail: ${place}, ${MONTH_NAMES[month - 1]}, ${HOUR_NAMES[hour]}`, (await text("#plan-detail")) === `${rnd(clear)}% clear, from ${YJ.monthDays[month - 1]} days.` && (await yr.locator("#plan-marks i.on").count()) === rnd(clear / 10), await text("#plan-detail"));
+    // the cloudy days split into low marine cloud first, then other cloud; the three kinds of mark add up to ten
+    const k = rnd(clear / 10), low = rnd(layerBox("low", place, month, hour)), ground = rnd(layerBox("ground", place, month, hour));
+    const m = Math.min(10 - k, rnd(low / 10)), o = 10 - k - m;
+    const marks = await yr.locator("#plan-marks").evaluate((el) => ["on", "low", "other"].map((c) => el.querySelectorAll(`i.${c}`).length).concat(el.querySelectorAll("i").length));
+    check(`planner low cloud line: ${place}, ${MONTH_NAMES[month - 1]}, ${HOUR_NAMES[hour]}`, (await text("#plan-layers")) === `Low marine cloud on about ${m} of 10 days, other cloud on about ${o} of 10.`, await text("#plan-layers"));
+    check(`planner ground line: ${place}, ${MONTH_NAMES[month - 1]}, ${HOUR_NAMES[hour]}`, (await text("#plan-ground")) === `Ground on clear days at this hour: about ${ground} degrees F.`, await text("#plan-ground"));
+    check(`planner marks split ${k} clear, ${m} low, ${o} other: ${place}, ${MONTH_NAMES[month - 1]}, ${HOUR_NAMES[hour]}`, JSON.stringify(marks) === JSON.stringify([k, m, o, 10]), JSON.stringify(marks));
   };
   await planner("Pacific Beach", 6, 8);   // coastal: gray
   await planner("Ramona", 6, 10);         // inland: mostly clear
@@ -552,6 +580,38 @@ try {
   check("a place row keeps focus when the rows are re-sorted", await yr.evaluate((n) => document.activeElement.closest("#plan-by-place") !== null && document.activeElement.querySelector(".label").textContent === n, placeKey));
   const ring = await yr.$eval("#plan-by-hour .row .hit", (r) => { const v = r.ownerSVGElement.viewBox.baseVal; return { x: +r.getAttribute("x"), y: +r.getAttribute("y"), right: +r.getAttribute("x") + +r.getAttribute("width"), bottom: +r.getAttribute("y") + +r.getAttribute("height"), w: v.width }; });
   check("the planner row's focus ring stays inside its row", ring.x >= 1 && ring.y >= 1 && ring.right <= ring.w - 1 && ring.bottom <= 21, JSON.stringify(ring));
+
+  // Section 4: the layers figure
+  const KM = `${+(LJ.lowTopM / 1000).toFixed(1)} km`;
+  check("the layers paragraph names the low cloud limit from the data", (await text("#layers-intro")) === `The satellite also measures how high each cloud's top is and, where the sky is clear, how warm the ground is. Cloud with its top under ${KM} counts as low cloud, which in late spring is the marine layer; the charts below follow it and the ground through the day.`, await text("#layers-intro"));
+  check("the layers figure is shown, with Low gray and ground titles", (await yr.locator("#layers").isVisible()) && (await yr.locator("#layers h3").allTextContents()).join("|") === "Low gray|Ground temperature on clear scans");
+  check("both layer charts draw two lines", (await yr.locator("#layers-low .series path").count()) === 2 && (await yr.locator("#layers-ground .series path").count()) === 2);
+  check("the month control has the twelve short names and starts on June", JSON.stringify(await yr.locator("#layers-months label").allTextContents()) === JSON.stringify(MONTH_NAMES.map((n) => n.slice(0, 3))) && (await yr.locator('#layers-months input:checked').getAttribute("value")) === "6");
+  const layerWords = (month) => {
+    const at8 = (plane, names) => rnd(layerGroup(plane, names, month, 8)), name = MONTH_NAMES[month - 1];
+    const [lc, li, gc, gi] = [at8("low", PL.coastal), at8("low", PL.inland), at8("ground", PL.coastal), at8("ground", PL.inland)];
+    const a = `In ${name}, at 8 AM the low deck covered the coast on ${lc}% of scans and the inland valleys on ${li}%.`;
+    const b = `On clear scans that hour the inland ground was ${gi - gc} degrees F warmer than the coast's.`;
+    return { a, b: gi - gc >= 0 ? b : "" };  // the sentence says "warmer", so it is left out in months when the valleys are not
+  };
+  for (const month of [6, 1, 8]) {
+    await yr.locator("#layers-months label", { hasText: new RegExp(`^${MONTH_NAMES[month - 1].slice(0, 3)}$`) }).click();
+    const { a, b } = layerWords(month);
+    check(`layers caption for ${MONTH_NAMES[month - 1]}`, (await text("#layers-caption")) === [a, b].filter(Boolean).join(" "), await text("#layers-caption"));
+    check(`layer chart labels for ${MONTH_NAMES[month - 1]} state the readings`, (await yr.locator("#layers-low").getAttribute("aria-label")) === `Low gray. ${a}`
+      && (await yr.locator("#layers-ground").getAttribute("aria-label")) === (b ? `Ground temperature on clear scans. ${b}` : "Ground temperature on clear scans"), await yr.locator("#layers-ground").getAttribute("aria-label"));
+    check(`layer charts are images in ${MONTH_NAMES[month - 1]}`, (await yr.locator("#layers svg").evaluateAll((els) => els.every((e) => e.getAttribute("role") === "img"))));
+  }
+  // the lines follow the data: the coast's low share at 8 AM and 4 PM in August sits where the scale puts it
+  const lowY = await yr.$$eval("#layers-low .series.coast circle", (cs) => cs.map((c) => +c.getAttribute("cy")));
+  const lowVals = YJ.hours.map((h) => layerGroup("low", PL.coastal, 8, h)), top = 12, bottom = 240 - 34;
+  check("the coast line is drawn at its data values", lowY.length === 9 && lowY.every((y, k) => Math.abs(y - (bottom - (lowVals[k] / 100) * (bottom - top))) < 0.01), JSON.stringify(lowY));
+  const labelBoxes = await yr.$$eval("#layers .series text", (ts) => ts.map((t) => { const r = t.getBoundingClientRect(), s = t.ownerSVGElement.getBoundingClientRect(); return { id: t.ownerSVGElement.id, text: t.textContent, r: [r.left, r.top, r.right, r.bottom], s: [s.left, s.right] }; }));
+  check("each layer chart labels its lines Coast and Inland valleys", JSON.stringify(labelBoxes.map((b) => b.text)) === JSON.stringify(["Coast", "Inland valleys", "Coast", "Inland valleys"]), JSON.stringify(labelBoxes.map((b) => b.text)));
+  check("layer end labels stay inside their charts", labelBoxes.length === 4 && labelBoxes.every((b) => b.r[0] >= b.s[0] - 0.5 && b.r[2] <= b.s[1] + 0.5), JSON.stringify(labelBoxes));
+  check("layer end labels do not overlap", ["layers-low", "layers-ground"].every((id) => { const [p, q] = labelBoxes.filter((b) => b.id === id).map((b) => b.r); return p[3] <= q[1] || q[3] <= p[1]; }), JSON.stringify(labelBoxes));
+  check("the footer names both layer sources", (await text("#source")).endsWith(` ${LJ.sources.low}. ${LJ.sources.ground}.`), await text("#source"));
+  check("the planner intro says the marks split the cloud", (await text("#plan-forecast")) === "It is not a forecast. The ten marks split cloudy days into the low marine layer and higher cloud.");
 
   // Section 6: the takeaway
   const june8 = rnd((100 - coastCloudy(6, 8)) / 10);
@@ -628,11 +688,6 @@ try {
     check(`year.json with ${name} shows the failure line`, await bad.waitForFunction((m) => [...document.querySelectorAll(".year-status")].every((e) => e.textContent === m), FULL_YEAR_FAILED, { timeout: 5000 }).then(() => true, () => false));
     await bad.close();
   }
-  /** The 3 x 3 box of grid cells around a place, as [i, j] pairs. */
-  const boxCells = (place) => {
-    const [lat, lon] = PL.places[place], ci = rnd((lat - YJ.lat0) / YJ.step), cj = rnd((lon - YJ.lon0) / YJ.step);
-    return [-1, 0, 1].flatMap((di) => [-1, 0, 1].map((dj) => [ci + di, cj + dj]));
-  };
   const editBin = async (page, edit) => page.route("**/data/year.bin", async (route) => {
     const bytes = new Uint8Array(await (await route.fetch()).body());
     edit(bytes);
@@ -679,6 +734,59 @@ try {
   await noYear.locator("#hour").fill("3");
   check("section 1 still works without the year data", (await noYear.locator("#hour-out").textContent()) === "11 AM" && (await noYear.locator("#status").isHidden()) && (await noYear.locator("#views").isVisible()));
   await noYear.close();
+
+  // The layers are optional: when their request fails every existing reading holds and the new parts are not shown
+  const noLayers = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  const layerErrors = [];
+  noLayers.on("console", (m) => { if (m.type() === "error") layerErrors.push(m.text()); });
+  noLayers.on("pageerror", (e) => layerErrors.push(String(e)));
+  await noLayers.route("**/data/layers.bin", (route) => route.abort());
+  await noLayers.goto(baseURL, { waitUntil: "networkidle" });
+  await noLayers.waitForSelector("#heat-coast .cells rect[fill]", { timeout: 10000 });
+  await noLayers.selectOption("#plan-place", "Pacific Beach");
+  await noLayers.selectOption("#plan-month", "6");
+  await noLayers.selectOption("#plan-hour", "8");
+  const pbClear = 100 - boxCloudy("Pacific Beach", 6, 8);
+  check("without the layers the planner headline is still right", (await noLayers.locator("#plan-head").textContent()) === `Pacific Beach, June, 8 AM: clear on about ${rnd(pbClear / 10)} of 10 days.`, await noLayers.locator("#plan-head").textContent());
+  check("without the layers the marks are plain", (await noLayers.locator("#plan-marks i.on").count()) === rnd(pbClear / 10) && (await noLayers.locator("#plan-marks i.low, #plan-marks i.other, #plan-marks.split").count()) === 0);
+  check("without the layers the new lines and the figure are hidden", await noLayers.locator("#plan-layers, #plan-ground, #layers, #layers-intro").evaluateAll((els) => els.length === 4 && els.every((e) => e.hidden)));
+  check("without the layers the intro keeps its sentence", (await noLayers.locator("#plan-forecast").textContent()) === "It is not a forecast, and the satellite counts any cloud, including thin high cloud.");
+  check("without the layers the footer is unchanged", !(await noLayers.locator("#source").textContent()).includes("cloud top height"));
+  check("without the layers the year sections still show", await noLayers.locator(".year-status").evaluateAll((els) => els.every((e) => e.hidden)));
+  await noLayers.locator("#hour").fill("3");
+  check("without the layers section 1 works", (await noLayers.locator("#hour-out").textContent()) === "11 AM" && (await noLayers.locator("#status").isHidden()));
+  check("a failed layers request is the only console error", layerErrors.length === 1 && /Failed to load resource/.test(layerErrors[0]), layerErrors.join(" | "));
+  await noLayers.close();
+  // a layers file that does not fit the grid is refused the same way
+  const oddLayers = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  await oddLayers.route("**/data/layers.json", async (route) => {
+    const j = JSON.parse(await (await route.fetch()).text());
+    j.nlat += 1;
+    await route.fulfill({ contentType: "application/json", body: JSON.stringify(j) });
+  });
+  await oddLayers.goto(baseURL, { waitUntil: "networkidle" });
+  await oddLayers.waitForSelector("#heat-coast .cells rect[fill]", { timeout: 10000 });
+  check("layers that do not match the grid are left out", await oddLayers.locator("#plan-layers, #layers").evaluateAll((els) => els.every((e) => e.hidden)));
+  await oddLayers.close();
+  // no reading: El Cajon's box at 8 AM in June has none, and no place has a ground reading at noon in June
+  const gappy = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  gappy.on("pageerror", (e) => errors.push(`gappy page: ${e}`));
+  await gappy.route("**/data/layers.bin", async (route) => {
+    const bytes = new Uint8Array(await (await route.fetch()).body());
+    for (const plane of LJ.planes) for (const [i, j] of boxCells("El Cajon")) bytes[layerIndex(plane, 6, 8, i, j)] = LJ.noValue;
+    for (const n of Object.keys(PL.places)) for (const [i, j] of boxCells(n)) bytes[layerIndex("ground", 6, 12, i, j)] = LJ.noValue;
+    await route.fulfill({ contentType: "application/octet-stream", body: Buffer.from(bytes) });
+  });
+  await gappy.goto(baseURL, { waitUntil: "networkidle" });
+  await gappy.waitForSelector("#heat-coast .cells rect[fill]", { timeout: 10000 });
+  await gappy.selectOption("#plan-month", "6");
+  await gappy.selectOption("#plan-hour", "8");
+  check("a place with no low cloud reading says so", (await gappy.locator("#plan-layers").textContent()) === "Not enough scans to split the cloud by height." && (await gappy.locator("#plan-marks i.low, #plan-marks i.other").count()) === 0, await gappy.locator("#plan-layers").textContent());
+  check("a place with no ground reading says so", (await gappy.locator("#plan-ground").textContent()) === "Too few clear scans to read the ground.", await gappy.locator("#plan-ground").textContent());
+  const sub = (await gappy.locator("#layers-ground .series.coast path").getAttribute("d")).split("M").length - 1;
+  const dots = await gappy.locator("#layers-ground .series.coast circle").count();
+  check("a ground line breaks where the reading is missing", sub === 2 && dots === 8, `${sub} pieces, ${dots} points`);
+  await gappy.close();
 
   // Failure modes: without the cloud data the page says so and shows no dead controls; without the coastline it still works
   const broken = await browser.newPage();
