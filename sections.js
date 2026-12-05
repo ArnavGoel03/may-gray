@@ -1,6 +1,6 @@
 // The sections that read the full-year data (2, 3, 4 and 6, the takeaway, and the layers figure in 5). Loaded by app.js once section 1 is interactive, so a slow
 // or failed download never holds section 1 up.
-import { YEAR_FAILED } from "./app.js";
+import { YEAR_FAILED, fitChartText } from "./app.js";
 import { loadYear, setYearStatus, showYearBodies } from "./year.js";
 import { buildBurn } from "./burn.js";
 import { buildHov } from "./hov.js";
@@ -20,9 +20,10 @@ export async function start() {
     buildDaily();
     buildPlanner();
     buildRemember();
+    fitChartText();
     setYearStatus(null);
     // The layers are optional and slower than the year data: their parts appear when they arrive, and never delay the rest.
-    layersReady.then(() => { buildLayers(); showPlannerLayers(); }).catch((err) => console.error(err));
+    layersReady.then(() => { buildLayers(); showPlannerLayers(); fitChartText(); }).catch((err) => console.error(err));
   } catch (err) {
     console.error(err);
     setYearStatus(YEAR_FAILED, true);

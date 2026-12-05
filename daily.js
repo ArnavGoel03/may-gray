@@ -19,7 +19,8 @@ const BAND_PAD = 2;       // the band reaches this far above and below its row, 
 const BAND_LABEL = "May and June";
 const DAY_MS = 864e5;
 const ROW = { h: 40, gap: 6 };
-const MARGIN = { top: 44, right: 6, bottom: 22, left: 44 };
+const MARGIN = { top: 52, right: 6, bottom: 22, left: 44 };
+const NOTE_TOP = 14;      // baseline of the Hilary note, the top row; the band's label sits one row down, over its bracket, so the two never share a line
 const INSET = 5;          // bars stop this far short of the row's top and bottom, so the band shows behind them
 const MIN_MONTH_W = 30;   // below this width a month is named by its first letter
 const EDGE = 3;
@@ -74,7 +75,7 @@ function draw() {
     if (r === 0) {
       const mid = (x(from) + x(to)) / 2, yb = MARGIN.top - 10;  // a bracket over the top row, as in section 2
       g.append("path").attr("class", "bracket").attr("d", `M${x(from)},${yb + 5}V${yb}H${x(to)}V${yb + 5}`);
-      place(g.append("text").attr("class", "note"), BAND_LABEL, mid, 14);
+      place(g.append("text").attr("class", "note"), BAND_LABEL, mid, yb - 6);
     }
   });
   // month names under the last row: the first of each month is the tick, the name sits in the middle of the month
@@ -91,8 +92,8 @@ function draw() {
   const hi = days.findIndex((day) => d3.utcFormat("%Y-%m-%d")(day.date) === HILARY.date);
   if (hi >= 0 && meta.daily.county[hi] >= HILARY.min && meta.daily.county[hi] !== meta.noValue) {
     const hx = x(days[hi]) + bar / 2;
-    s.append("line").attr("class", "marker").attr("x1", hx).attr("x2", hx).attr("y1", MARGIN.top - 12).attr("y2", rowTop(0) + ROW.h);
-    const t = s.append("text").attr("class", "note").text(HILARY.label).attr("y", MARGIN.top - 16);
+    s.append("line").attr("class", "marker").attr("x1", hx).attr("x2", hx).attr("y1", NOTE_TOP + 4).attr("y2", rowTop(0) + ROW.h);
+    const t = s.append("text").attr("class", "note").text(HILARY.label).attr("y", NOTE_TOP);
     const w = t.node().getComputedTextLength();
     t.attr("text-anchor", "start").attr("x", Math.max(Math.min(hx - 2, width - w - EDGE), EDGE));  // slid back inside, still over the marker
   }

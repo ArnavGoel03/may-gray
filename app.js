@@ -83,6 +83,7 @@ async function init() {
   buildMap(coast);
   drawLegend(d3.select("#legend"));
   buildLine();
+  fitChartText();
   writeIntro();
   // Shown only once everything is built, so a failure above leaves no half-built controls on screen.
   for (const id of ["timebar", "views"]) $(id).classList.remove("pending");
@@ -363,6 +364,20 @@ export function addHatch(svg, id) {
   fit();
 }
 const hatchObservers = new WeakMap();
+/** Chart text is sized in drawing units, so a drawing squeezed onto a phone shrinks it. Each svg gets --k, its drawing units per
+ *  screen px, and the CSS floor (--fs-chart-min) turns the smallest legible size into units. Run again after drawing more svgs. */
+const kObserved = new WeakSet();
+const setK = (el) => {
+  const w = el.clientWidth, vb = el.viewBox.baseVal.width;
+  if (w && vb) el.style.setProperty("--k", vb / w);
+};
+const kObserver = new ResizeObserver((entries) => entries.forEach((e) => setK(e.target)));
+export function fitChartText() {
+  for (const el of document.querySelectorAll("svg")) {
+    setK(el);
+    if (!kObserved.has(el)) { kObserved.add(el); kObserver.observe(el); }
+  }
+}
 
 /** Writes a caption only when its words change, so a screen reader is not read the same sentence again. */
 export function setText(el, text) { if (el.textContent !== text) el.textContent = text; }

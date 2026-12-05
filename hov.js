@@ -19,7 +19,7 @@ const TRANSECT = ["Pacific Beach", "El Cajon", "Alpine"];  // a polyline through
 const COAST = TRANSECT[0], VALLEY = TRANSECT[1];            // the two the caption names
 const TICK_KM = 10;        // an axis tick every 10 km
 const EARTH_KM = 6371;     // mean radius for the haversine distance
-const CHART = { w: 480, h: 300, top: 6, right: 14, bottom: 54, left: 46 };  // the bottom holds the km ticks and the place names
+const CHART = { w: 480, h: 300, top: 6, right: 14, bottom: 54, left: 62 };  // the left holds the hour labels, wide enough for "10 AM" at the phone floor size; the bottom holds the km ticks and the place names
 const AXIS = { tick: 4, label: 17, mark: [24, 29], name: 44 };              // offsets below the plot, in chart units
 
 let month = STORY.month, cols, edges, marks, svg, cellsG, line, hover;

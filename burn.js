@@ -9,7 +9,7 @@ import { meta, cell, cloudy, monthName, monthShort, NO_READING, STORY } from "./
 const NOTES = [{ name: "UC San Diego", side: -1 }, { name: "El Cajon", side: 1 }];
 const EDGE = 6;             // a label keeps this far from the edge of the map, in map units
 // The legend: one swatch per class, the class named under it in two short lines ("By" over "8 AM"), drawn like section 1's.
-const LEGEND = { pitch: 40, swatch: 38, bar: 14, top: 2, line: 16, w: 400 };
+const LEGEND = { pitch: 40, swatch: 38, bar: 14, top: 2, line: 19, w: 400 };
 const BY = "By", NOT_BY = "Not by";  // the first class, and the last: still gray on most days at the last hour
 
 let month = STORY.month, cells, notes;

@@ -26,6 +26,7 @@
   --halo-w: 3px;                        /* white outline on map labels: enough to lift text off the cells, thin enough not to blob */
   --halo-w-fig: 2px;                    /* the same on the cross-section figure's labels, which sit on flat fills */
   --fs-legend: 0.92rem;                 /* legend text, one step up from the caption size so it reads in a 1080p video */
+  --fs-chart-min: 11px;                 /* the smallest any chart text may render on screen; the drawings scale down on a phone, so the floor below lifts it back */
   --fs-scale: 12px;                     /* tick and title text inside the scale svgs */
   --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", system-ui, "Segoe UI", Roboto, sans-serif;
   --font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", system-ui, "Segoe UI", Roboto, sans-serif;  /* one family, as on Apple pages; headings differ by size and weight only */
@@ -64,7 +65,7 @@ body {
 .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 a { color: var(--coast); }
-.jump a, footer a { display: inline-block; padding: 4px 0; }  /* a 24 px press target, not just the text line */
+footer a { display: inline-block; padding: 4px 0; }  /* a 24 px press target, not just the text line */
 
 /* Header */
 header { margin: 24px 0 28px; }
@@ -77,7 +78,6 @@ h1 {
 }
 .lede { margin: 6px 0 10px; font-size: 1.3rem; line-height: 1.4; letter-spacing: -0.015em; color: var(--ink-soft); max-width: var(--measure); text-wrap: pretty; }
 .howto { margin: 0; font-size: 0.95rem; color: var(--ink-soft); max-width: var(--measure); text-wrap: pretty; }
-.jump { margin: 8px 0 0; font-size: 0.9rem; }
 .status { margin: 8px 0 0; font-size: 0.9rem; color: var(--muted); }
 .status.error { color: var(--accent); font-weight: 600; }
 
@@ -144,7 +144,7 @@ h2 {
 .views { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: var(--gap); align-items: start; }
 figure { margin: 0; padding: var(--pad); background: var(--panel); border-radius: var(--r-lg); }  /* white on the gray page, no shadow */
 figcaption { margin-top: 10px; font-size: 0.9rem; line-height: 1.5; color: var(--ink-soft); text-wrap: pretty; }
-svg { display: block; width: 100%; height: auto; }
+svg { display: block; width: 100%; height: auto; --fs-floor: calc(var(--fs-chart-min) * var(--k, 1)); }  /* --k: drawing units per screen px, set by app.js, so the floor is in drawing units */
 
 /* Continuous (squircle) corners on every rounded box, as on Apple's pages; a browser without corner-shape keeps plain round
    corners. Pills and circles are left out: a capsule must stay a capsule. */
@@ -169,11 +169,11 @@ figure, .timebar, .seg, .seg span, select, #map, #burn, .cross svg, #tip { corne
    onto a long neighbouring label. The dots' own targets are finger-sized there. */
 @media (pointer: coarse) { #map .place-label { pointer-events: none; } }
 #map .place-label {
-  cursor: pointer; font: 600 15px var(--font-sans); fill: var(--ink); paint-order: stroke; stroke: var(--halo); stroke-width: var(--halo-w);
+  cursor: pointer; font: 600 max(15px, var(--fs-floor)) var(--font-sans); fill: var(--ink); paint-order: stroke; stroke: var(--halo); stroke-width: var(--halo-w);
   stroke-linejoin: round;
 }
 #burn .note {
-  font: 600 15px var(--font-sans); fill: var(--ink); paint-order: stroke; stroke: var(--halo); stroke-width: var(--halo-w); stroke-linejoin: round;
+  font: 600 max(15px, var(--fs-floor)) var(--font-sans); fill: var(--ink); paint-order: stroke; stroke: var(--halo); stroke-width: var(--halo-w); stroke-linejoin: round;
 }
 #map .place.on .dot { fill: var(--accent); stroke: var(--halo); }
 #map .place:focus-visible { outline: none; }
@@ -181,7 +181,7 @@ figure, .timebar, .seg, .seg span, select, #map, #burn, .cross svg, #tip { corne
 #map .place.on:focus-visible .dot { stroke: var(--ink); }  /* the picked dot is already accent, so its ring is ink */
 .legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; margin-top: 10px; font-size: var(--fs-legend); color: var(--ink-soft); }
 .scale { width: 260px; max-width: 100%; flex: none; }
-.scale text { font: var(--fs-scale) var(--font-sans); fill: var(--ink-soft); }
+.scale text { font: max(var(--fs-scale), var(--fs-floor)) var(--font-sans); fill: var(--ink-soft); }
 .scale .title { fill: var(--ink-soft); font-weight: 600; }
 .scale .tick { stroke: var(--ink-soft); stroke-width: 1; }
 .scale .tick.mid { stroke: var(--ink); stroke-width: 2; }  /* half of days */
@@ -197,7 +197,7 @@ figure h3 { margin: 0 0 8px; font-size: 1.05rem; line-height: 1.3; text-wrap: ba
 #map, #burn { aspect-ratio: 1010 / 668.1; }
 /* overflow: a large minimum font size can push an axis label past the chart's edge, into the figure padding */
 #line { aspect-ratio: 460 / 330; overflow: visible; cursor: pointer; touch-action: manipulation; }
-#line text { font: 12px var(--font-sans); fill: var(--muted); }
+#line text { font: max(12px, var(--fs-floor)) var(--font-sans); fill: var(--muted); }
 #line .grid line { stroke: var(--rule); }
 #line .half line { stroke: var(--muted); stroke-dasharray: 4 4; }
 #line .half text { fill: var(--ink-soft); }
@@ -232,7 +232,7 @@ select {
 .years + svg { margin-top: 12px; }
 #strip + .scale { margin-top: 10px; }
 .heat-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap); margin-bottom: 10px; }
-.heat text, #strip text, .rows text { font: 11px var(--font-sans); fill: var(--muted); }
+.heat text, #strip text, .rows text { font: max(11px, var(--fs-floor)) var(--font-sans); fill: var(--muted); }
 .heat text.note, #strip text.note { font-weight: 600; fill: var(--ink-soft); }
 .heat .cells rect { stroke: var(--panel); stroke-width: 1; cursor: pointer; }
 .heat .cells rect:focus-visible { outline: none; }
@@ -275,7 +275,7 @@ select {
 .layers .seg, .burn .seg { display: flex; flex-wrap: wrap; }  /* twelve months do not fit one row on a phone */
 .layer-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap); margin-bottom: 10px; }
 .layer { aspect-ratio: 420 / 240; }  /* the viewBox layers.js draws, so the figure does not jump when it appears */
-.layer text { font: 11px var(--font-sans); fill: var(--muted); }
+.layer text { font: max(11px, var(--fs-floor)) var(--font-sans); fill: var(--muted); }
 .layer .grid line { stroke: var(--rule); }
 .layer path { fill: none; stroke-width: 2.6; stroke-linejoin: round; stroke-linecap: round; }
 .layer .coast { --line: var(--coast); }
@@ -303,13 +303,8 @@ select {
 .cross .sun { fill: var(--accent); }
 .cross .clear-arrow { stroke: var(--ink); stroke-width: 2; }
 .cross .arrow-head { fill: var(--ink); }
-.cross .fig-label { font: 600 15px var(--font-sans); fill: var(--ink); paint-order: stroke; stroke: var(--halo); stroke-width: var(--halo-w-fig); stroke-linejoin: round; }
+.cross .fig-label { font: 600 max(15px, var(--fs-floor)) var(--font-sans); fill: var(--ink); paint-order: stroke; stroke: var(--halo); stroke-width: var(--halo-w-fig); stroke-linejoin: round; }
 
-/* Write-up */
-.writeup { margin: 36px 0 0; padding-top: 24px; border-top: 1px solid var(--rule); max-width: var(--measure); }
-.writeup h2 { font-size: 1.5rem; }
-.writeup h3 { margin: 18px 0 6px; font-size: 1.05rem; }
-.writeup p { margin: 0; color: var(--ink-soft); line-height: 1.65; text-wrap: pretty; }
 
 footer { margin-top: 36px; padding-top: 16px; border-top: 1px solid var(--rule); font-size: 0.85rem; color: var(--muted); }
 footer p { margin: 0 0 4px; max-width: 96ch; }
@@ -325,12 +320,12 @@ footer p { margin: 0 0 4px; max-width: 96ch; }
   .timebar { --out-w: 4.1rem; --out-gap: 8px; }   /* "11 AM" at 1.15rem */
   #hour-out { font-size: 1.15rem; }
   :root { --halo-w: 5.5px; }                                               /* the label font is 28 here, so its outline scales with it */
-  #map .place-label, #burn .note { font-size: 28px; }                      /* the map is drawn 1010 units wide, so text shrinks with it */
-  #line text { font-size: 14px; }
+  #map .place-label, #burn .note { font-size: max(28px, var(--fs-floor)); }                      /* the map is drawn 1010 units wide, so text shrinks with it */
+  #line text { font-size: max(14px, var(--fs-floor)); }
   .heat-pair { grid-template-columns: minmax(0, 1fr); }
   .layers .seg, .burn .seg { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); }  /* twelve months in two even rows */
   .layers .seg span, .burn .seg span { padding: 5px 0; text-align: center; }
-  .heat text, .rows text, .layer text { font-size: 13px; }                 /* the drawings are 340 to 412 units wide, so text shrinks with them */
+  .heat text, .rows text, .layer text { font-size: max(13px, var(--fs-floor)); }                 /* the drawings are 340 to 412 units wide, so text shrinks with them */
 }
 /* Very narrow (a 320 px phone, or 400% zoom): the slider gets its own full-width row, and the years may wrap. */
 @media (max-width: 360px) {
@@ -352,13 +347,13 @@ html.bar-static .timebar { position: static; }
 .hov .seg { display: flex; flex-wrap: wrap; }  /* twelve months do not fit one row on a phone */
 .hov-col .status { margin: 0 0 12px; }
 #hov-chart { aspect-ratio: 480 / 300; cursor: crosshair; touch-action: manipulation; }
-#hov-chart text { font: 9.5px var(--font-sans); fill: var(--muted); }
+#hov-chart text { font: max(9.5px, var(--fs-floor)) var(--font-sans); fill: var(--muted); }
 #hov-chart .places text { fill: var(--ink); font-weight: 600; }
 #hov-chart .axis line, #hov-chart .places line { stroke: var(--muted); stroke-width: 1; }
 #hov-chart .burn-line { fill: none; stroke: var(--ink); stroke-width: 2; stroke-linejoin: round; pointer-events: none; }
 #hov-chart .hover { fill: none; stroke: var(--ink); stroke-width: 1.5; pointer-events: none; }
 @media (max-width: 900px) { .why-pair { grid-template-columns: minmax(0, 1fr); } }  /* stacked on a phone */
-@media (max-width: 640px) { #hov-chart text { font-size: 13px; } }
+@media (max-width: 640px) { #hov-chart text { font-size: max(13px, var(--fs-floor)); } }
 
 /* Windows high contrast: the map, legend and chart colours are the data, so they keep their own colours, and the
    picked year gets an outline because its white pill is removed. */

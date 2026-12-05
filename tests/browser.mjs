@@ -12,7 +12,6 @@ const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/cs
 // Expected readings, taken from the proposal's facts.json (computed there by a separate script from the same cubes).
 // The coast at 8 AM is 86.47%, so it shows as 86%; the proposal text says 87% because it rounded 86.5 a second time.
 const EXPECT = { cells: 56 * 101, masked: 21, coast8: "86%", coast2: "40%", elCajon8: "76%", ucsd8: "88%", elCajonClears: "10 AM" };
-const MIN_SENTENCES = 4;  // rubric: at least 4 sentences for each write-up question
 const GRID = { nlat: 56, nlon: 101 };
 const MASKED_CELL = { i: 6, j: 42 };  // 32.62 N, 117.16 W, one of the 21 cells left out
 const SUBPATH = "/may-gray/";         // GitHub Pages serves the site under this path, so the local server does too
@@ -283,17 +282,6 @@ try {
   check("chart press sets the exact hour", (await page.locator("#hour-out").textContent()) === "2 PM", await page.locator("#hour-out").textContent());
   check("chart press pauses play", (await page.locator("#play").textContent()) === "Play");
 
-  // Write-up: both questions answered with enough sentences
-  for (const id of ["done", "hard"]) {
-    const text = await page.locator(`#${id}`).textContent();
-    const n = text.split(/(?<=[.!?])\s+(?=[A-Z])/).filter((s) => s.trim()).length;
-    check(`write-up #${id} has at least ${MIN_SENTENCES} sentences`, n >= MIN_SENTENCES, `${n}`);
-  }
-  await page.locator(".jump a").click();
-  check("write-up link scrolls to the write-up", await page.locator("#w0").evaluate((el) => {
-    const r = el.getBoundingClientRect();
-    return r.top >= 0 && r.bottom <= innerHeight;
-  }));
   const body = await page.locator("body").innerText();
   // Dashes are matched by code point (8211 en, 8212 em), so this file holds no literal dash.
   check("no em or en dashes on the page", ![8211, 8212].some((c) => body.includes(String.fromCharCode(c))));
@@ -355,11 +343,6 @@ try {
   const ec = await phone.locator('#map .place[data-name="El Cajon"] .dot').boundingBox();
   const above = await phone.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest(".place")?.dataset.name, [ec.x + ec.width / 2, ec.y + ec.height / 2 - 11]);
   check("a tap just above El Cajon picks El Cajon", above === "El Cajon", String(above));
-  // a jump or focus scroll stops below the pinned bar, which is taller on a phone
-  await phone.locator(".jump a").click();
-  await phone.waitForTimeout(400);
-  const under = await phone.evaluate(() => document.getElementById("w0").getBoundingClientRect().top - document.getElementById("timebar").getBoundingClientRect().bottom);
-  check("the write-up heading is not under the pinned bar", under >= 0, `${under}px`);
   await phone.screenshot({ path: join(SHOTS, "phone.png"), fullPage: true });
   for (const id of ["s1b", "s2", "s3", "s4", "s5", "s6"]) await phone.locator(`section[aria-labelledby=${id}]`).screenshot({ path: join(SHOTS, `section-${id}-390.png`) });
   check("the burn-off labels and legend fit and keep apart on a phone", (await burnProblems(phone)).length === 0, (await burnProblems(phone)).join(", "));
@@ -374,6 +357,17 @@ try {
   check("the marine layer sketch stacks under the figure on a phone", crossBox.y >= hovBox.y + hovBox.height && Math.abs(crossBox.width - (await phone.locator("#hov-chart").evaluate((e) => e.closest("figure").getBoundingClientRect().width))) < 1);
   const hovClipped = await phone.$$eval("#hov-chart text", (ts) => ts.filter((t) => { const box = t.ownerSVGElement.getBoundingClientRect(), r = t.getBoundingClientRect(); return r.left < box.left - 0.5 || r.right > box.right + 0.5; }).map((t) => t.textContent));
   check("the figure's labels fit on a phone", hovClipped.length === 0, hovClipped.join(", "));
+  // Every chart label renders at the page's floor (--fs-chart-min) on a phone: the drawings scale down, so this is the screen size, not the drawing's
+  const small = await phone.evaluate(() => {
+    const floor = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--fs-chart-min"));
+    if (!(floor > 0)) return ["--fs-chart-min is not defined"];
+    return [...document.querySelectorAll("svg text")].filter((t) => t.textContent && t.getBoundingClientRect().width)
+      .map((t) => [t.textContent, parseFloat(getComputedStyle(t).fontSize) * t.ownerSVGElement.getScreenCTM().a])
+      .filter(([, px]) => px < floor - 0.05).map(([name, px]) => `${name} ${px.toFixed(1)}px`);
+  });
+  check("every chart label renders at the minimum size on a phone", small.length === 0, `${small.length}: ${small.slice(0, 4).join(", ")}`);
+  const phoneNotes = await phone.$$eval("#strip text.note", (ts) => ts.map((t) => { const r = t.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; }));
+  check("strip labels do not overlap on a phone", phoneNotes.length === 2 && phoneNotes.every((a, i) => phoneNotes.every((b, j) => j <= i || a[2] <= b[0] || b[2] <= a[0] || a[3] <= b[1] || b[3] <= a[1])), JSON.stringify(phoneNotes));
   await phone.close();
 
   // Chromium's tap adjustment snaps to the nearest target; a long label must not be one on a touch screen
