@@ -1,16 +1,15 @@
 // Section 2: when it clears. A map in which each square is coloured by the first hour, from 8 AM on, when it was clear
 // on at least half the days of the chosen month, with the two answers the page leans on written on it.
 /* global d3 */
-import { $, buildSeg, binColor, hourLabel, drawMapBase, setText, data, at, PLACES, CLEAR_AT, DOT_R, DOT_CSS } from "./app.js";
+import { $, buildSeg, binColor, hourLabel, drawMapBase, setText, data, at, PLACES, CLEAR_AT, DOT_R, DOT_CSS, LABEL_GAP } from "./app.js";
 import { meta, cell, cloudy, monthName, monthShort, NO_READING, STORY } from "./year.js";
 
 // The two places written on the map: the coast's answer and the valley's. side is where the label sits against its dot,
 // above (-1) or below (1): the two dots are 51 map units apart in height, so the labels never meet.
 const NOTES = [{ name: "UC San Diego", side: -1 }, { name: "El Cajon", side: 1 }];
 const EDGE = 6;             // a label keeps this far from the edge of the map, in map units
-const LABEL_GAP = 4.5;      // map units between a dot's edge and its label, as on the section 1 map
 // The legend: one swatch per class, the class named under it in two short lines ("By" over "8 AM"), drawn like section 1's.
-const LEGEND = { pitch: 36, swatch: 34, bar: 14, top: 2, line: 14, w: 360 };
+const LEGEND = { pitch: 40, swatch: 38, bar: 14, top: 2, line: 16, w: 400 };
 const BY = "By", NOT_BY = "Not by";  // the first class, and the last: still gray on most days at the last hour
 
 let month = STORY.month, cells, notes;

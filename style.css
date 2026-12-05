@@ -9,6 +9,7 @@
   --panel-glass: hsl(0 0% 100% / 0.78);  /* pinned hour bar, over scrolling content */
   --inset: hsl(240 6% 92%);             /* segmented-control well, slider track */
   --accent: hsl(24 95% 44%);            /* the selected place, on the map and in the chart */
+  --accent-text: hsl(24 95% 36%);       /* the accent as small text on the page gray (the eyebrow): the plain accent is 4.4:1 there, this is above 5:1 */
   --accent-soft: hsl(28 100% 95%);
   --coast: hsl(211 100% 42%);           /* the coastal average line; blue against orange stays distinct for colour-blind readers */
   --inland: hsl(136 55% 32%);           /* the inland valleys line in the layers figure; a green, distinct from the blue coast and the orange pick for colour-blind readers */
@@ -18,17 +19,22 @@
   --cloud-100: hsl(222 10% 24%);
   --cloud-mid: color-mix(in lab, var(--cloud-0), var(--cloud-100));  /* the middle step of the ramp: "other cloud" in the planner's day marks */
   --masked: hsl(220 9% 46%);            /* the hatch lines of cells left out of every number; neutral, so it never reads as the orange pick */
-  --band: hsl(28 95% 89%);              /* the May and June band behind the daily strip: clearly tinted, still lighter than any bar */
-  --land: hsl(36 22% 82%);              /* land in the marine layer figure */
+  --band: hsl(28 95% 92%);              /* the May and June band behind the daily strip: still visibly tinted, lighter than any bar */
+  --land: hsl(220 8% 80%);              /* land in the marine layer figure; a cool gray like the rest of the page */
   --map-bg: hsl(240 6% 90%);
   --halo: hsl(0 0% 100%);
+  --halo-w: 3px;                        /* white outline on map labels: enough to lift text off the cells, thin enough not to blob */
+  --halo-w-fig: 2px;                    /* the same on the cross-section figure's labels, which sit on flat fills */
+  --fs-legend: 0.92rem;                 /* legend text, one step up from the caption size so it reads in a 1080p video */
+  --fs-scale: 12px;                     /* tick and title text inside the scale svgs */
   --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", system-ui, "Segoe UI", Roboto, sans-serif;
   --font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", system-ui, "Segoe UI", Roboto, sans-serif;  /* one family, as on Apple pages; headings differ by size and weight only */
   /* radius scale; a nested corner is its parent's radius minus the inset between them */
-  --r-sm: 8px;
-  --r-md: 12px;
-  --r-lg: 20px;
+  --r-sm: 10px;                         /* squircle corners read tighter than round ones at the same number, so the scale is a step up from 8 / 12 */
+  --r-md: 14px;
+  --r-lg: calc(var(--pad) + var(--r-sm));  /* a panel's corner: its padding plus the corner of the box inside it, so the two curves share a centre */
   --r-pill: 999px;
+  --bar-pad: 12px;                      /* the pinned bar's padding above and below its controls */
   --seg-pad: 3px;                       /* inset of a segmented control's options inside its well */
   --pad: 20px;                          /* panel padding */
   --gap: 20px;                          /* space between panels */
@@ -63,7 +69,7 @@ a { color: var(--coast); }
 /* Header */
 header { margin: 24px 0 28px; }
 .tag {
-  margin: 0 0 8px; color: var(--accent); font-size: 1.05rem; font-weight: 600;
+  margin: 0 0 8px; color: var(--accent-text); font-size: 1.05rem; font-weight: 600;
 }
 h1 {
   margin: 0 0 10px; font-family: var(--font-display); font-weight: 700; font-size: clamp(2.2rem, 1.2rem + 3.4vw, 3.8rem);
@@ -80,9 +86,9 @@ h1 {
   position: sticky; top: var(--bar-top); z-index: 5;
   display: grid; grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: "hour play years" "ticks . .";
   align-items: center; column-gap: 14px; row-gap: 2px;
-  margin: 0 0 var(--gap); padding: 12px var(--pad) 8px;
+  margin: 0 0 var(--gap); padding: var(--bar-pad) var(--pad);
   background: var(--panel-glass); backdrop-filter: saturate(180%) blur(20px); -webkit-backdrop-filter: saturate(180%) blur(20px);
-  border-radius: var(--r-lg); box-shadow: var(--shadow-bar), 0 0 0 1px var(--rule);
+  border-radius: calc(var(--r-md) + var(--bar-pad)); box-shadow: var(--shadow-bar), 0 0 0 1px var(--rule);
 }
 .hour-ctl { grid-area: hour; display: grid; grid-template-columns: minmax(var(--out-w), max-content) minmax(0, 1fr); align-items: center; gap: var(--out-gap); }
 #hour-out { font-family: var(--font-display); font-size: 1.35rem; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }  /* a wrapped "10 AM" doubled the bar height mid-Play */
@@ -109,18 +115,19 @@ input[type="range"]:focus-visible { outline: none; }
 input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px var(--accent); }
 input[type="range"]:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 3px var(--accent); }
 #play {
-  grid-area: play; min-width: 4.6rem; padding: 7px 14px; font: inherit; font-weight: 600; cursor: pointer;
+  grid-area: play; min-width: 4.6rem; padding: 6px 14px; font: inherit; font-weight: 600; cursor: pointer;
   color: var(--panel); background: var(--ink); border: 0; border-radius: var(--r-pill);
   transition: background 0.15s var(--ease);
 }
 #play:hover { background: var(--ink-soft); }
 .years { grid-area: years; margin: 0; padding: 0; border: 0; min-width: 0; }
-.seg { display: inline-flex; padding: var(--seg-pad); background: var(--inset); border-radius: var(--r-md); }
+.seg { --seg-r: var(--r-md); display: inline-flex; padding: var(--seg-pad); background: var(--inset); border-radius: var(--seg-r); }
+figure .seg { --seg-r: calc(var(--r-lg) - var(--pad)); }  /* a well inside a panel: panel corner minus panel padding */
 .seg label { position: relative; cursor: pointer; }
 .seg input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
 .seg span {
   display: block; padding: 5px 11px; font-size: 0.88rem; font-weight: 550; color: var(--muted); white-space: nowrap;
-  border-radius: calc(var(--r-md) - var(--seg-pad)); transition: background 0.15s var(--ease), color 0.15s var(--ease);
+  border-radius: calc(var(--seg-r) - var(--seg-pad)); transition: background 0.15s var(--ease), color 0.15s var(--ease);
 }
 .seg input:checked + span { background: var(--panel); color: var(--ink); box-shadow: var(--shadow-md); }
 .seg input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 1px; }
@@ -139,8 +146,12 @@ figure { margin: 0; padding: var(--pad); background: var(--panel); border-radius
 figcaption { margin-top: 10px; font-size: 0.9rem; line-height: 1.5; color: var(--ink-soft); text-wrap: pretty; }
 svg { display: block; width: 100%; height: auto; }
 
+/* Continuous (squircle) corners on every rounded box, as on Apple's pages; a browser without corner-shape keeps plain round
+   corners. Pills and circles are left out: a capsule must stay a capsule. */
+figure, .timebar, .seg, .seg span, select, #map, #burn, .cross svg, #tip { corner-shape: squircle; }
+
 /* Map */
-#map, #burn { background: var(--map-bg); border-radius: calc(var(--r-lg) - var(--pad) + var(--r-sm)); }
+#map, #burn { background: var(--map-bg); border-radius: calc(var(--r-lg) - var(--pad)); }
 #map { cursor: crosshair; touch-action: manipulation; }
 #map .cells, #burn .cells { shape-rendering: crispEdges; }  /* no anti-aliased seams between neighbouring cells */
 #map .masked { fill: url(#hatch); }  /* a diagonal hatch, drawn by the pattern in the map's defs; other charts add their own */
@@ -158,19 +169,19 @@ svg { display: block; width: 100%; height: auto; }
    onto a long neighbouring label. The dots' own targets are finger-sized there. */
 @media (pointer: coarse) { #map .place-label { pointer-events: none; } }
 #map .place-label {
-  cursor: pointer; font: 600 15px var(--font-sans); fill: var(--ink); paint-order: stroke; stroke: var(--halo); stroke-width: 4;
+  cursor: pointer; font: 600 15px var(--font-sans); fill: var(--ink); paint-order: stroke; stroke: var(--halo); stroke-width: var(--halo-w);
   stroke-linejoin: round;
 }
 #burn .note {
-  font: 600 15px var(--font-sans); fill: var(--ink); paint-order: stroke; stroke: var(--halo); stroke-width: 4; stroke-linejoin: round;
+  font: 600 15px var(--font-sans); fill: var(--ink); paint-order: stroke; stroke: var(--halo); stroke-width: var(--halo-w); stroke-linejoin: round;
 }
 #map .place.on .dot { fill: var(--accent); stroke: var(--halo); }
 #map .place:focus-visible { outline: none; }
 #map .place:focus-visible .dot { stroke: var(--accent); stroke-width: 3.5; }
 #map .place.on:focus-visible .dot { stroke: var(--ink); }  /* the picked dot is already accent, so its ring is ink */
-.legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; margin-top: 10px; font-size: 0.82rem; color: var(--muted); }
+.legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; margin-top: 10px; font-size: var(--fs-legend); color: var(--ink-soft); }
 .scale { width: 260px; max-width: 100%; flex: none; }
-.scale text { font: 11px var(--font-sans); fill: var(--muted); }
+.scale text { font: var(--fs-scale) var(--font-sans); fill: var(--ink-soft); }
 .scale .title { fill: var(--ink-soft); font-weight: 600; }
 .scale .tick { stroke: var(--ink-soft); stroke-width: 1; }
 .scale .tick.mid { stroke: var(--ink); stroke-width: 2; }  /* half of days */
@@ -245,7 +256,9 @@ select {
 .marks.split i.on { background: var(--cloud-0); }
 .marks.split i.low { background: var(--cloud-100); }
 .marks.split i.other { background: var(--cloud-mid); }
-.plan-charts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gap); align-items: start; }
+.plan-charts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gap); align-items: stretch; }
+.plan-charts figure { display: flex; flex-direction: column; }
+.plan-charts figcaption { margin-top: auto; padding-top: 10px; }  /* the three cards share a height; each caption sits on the bottom edge */
 .rows .row { cursor: pointer; }
 .rows .row:focus-visible { outline: none; }
 .rows .hit { fill: transparent; }
@@ -271,9 +284,16 @@ select {
 .layer .coast path { stroke-dasharray: 7 4; }  /* dashed as well as blue, as in section 1, so the two lines differ without colour */
 .layer .series circle { fill: var(--line); }
 .layer .series text { fill: var(--line); font-weight: 650; }
-.burn { max-width: 56rem; }  /* the map at full page width would be taller than the window */
-.burn-scale { width: 360px; }  /* ten named swatches, a little wider than section 1's legend */
-.cross { max-width: 36rem; }
+.burn {  /* the panel is full width like its neighbours; the map takes the left column, as in section 1, so it stays shorter than the window */
+  display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); grid-template-areas: "months months" "map legend" "map caption";
+  grid-template-rows: auto auto 1fr; column-gap: var(--gap); align-items: start;
+}
+.burn .years { grid-area: months; }
+.burn #burn { grid-area: map; }
+.burn .legend { grid-area: legend; margin-top: 0; }
+.burn figcaption { grid-area: caption; margin-top: 10px; }
+.burn-scale { width: 400px; }  /* ten named swatches, wider than section 1's legend so the 12 px hour names keep apart */
+.cross svg { max-width: var(--measure); margin: 0 auto; border-radius: calc(var(--r-lg) - var(--pad)); }  /* the panel is full width; the diagram sits centred at the prose measure */
 .cross .sky { fill: var(--map-bg); }
 .cross .damp { fill: var(--coast); fill-opacity: 0.14; }
 .cross .cloud-fill { fill: var(--cloud-mid); }  /* one flat slab, drawn like the gray on the maps */
@@ -283,7 +303,7 @@ select {
 .cross .sun { fill: var(--accent); }
 .cross .clear-arrow { stroke: var(--ink); stroke-width: 2; }
 .cross .arrow-head { fill: var(--ink); }
-.cross .fig-label { font: 600 15px var(--font-sans); fill: var(--ink); paint-order: stroke; stroke: var(--halo); stroke-width: 4; stroke-linejoin: round; }
+.cross .fig-label { font: 600 15px var(--font-sans); fill: var(--ink); paint-order: stroke; stroke: var(--halo); stroke-width: var(--halo-w-fig); stroke-linejoin: round; }
 
 /* Write-up */
 .writeup { margin: 36px 0 0; padding-top: 24px; border-top: 1px solid var(--rule); max-width: var(--measure); }
@@ -296,19 +316,24 @@ footer p { margin: 0 0 4px; max-width: 96ch; }
 
 @media (max-width: 900px) {
   .views, .plan-charts, .layer-pair { grid-template-columns: minmax(0, 1fr); }
+  .burn { grid-template-columns: minmax(0, 1fr); grid-template-areas: "months" "map" "legend" "caption"; grid-template-rows: none; }
+  .burn .legend { margin-top: 10px; }
 }
 @media (max-width: 640px) {
   body { padding: 20px 14px 20px; }
   .timebar { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "hour play" "ticks ." "years years"; row-gap: 6px; }
   .timebar { --out-w: 4.1rem; --out-gap: 8px; }   /* "11 AM" at 1.15rem */
   #hour-out { font-size: 1.15rem; }
+  :root { --halo-w: 5.5px; }                                               /* the label font is 28 here, so its outline scales with it */
   #map .place-label, #burn .note { font-size: 28px; }                      /* the map is drawn 1010 units wide, so text shrinks with it */
   #line text { font-size: 14px; }
   .heat-pair { grid-template-columns: minmax(0, 1fr); }
+  .layers .seg, .burn .seg { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); }  /* twelve months in two even rows */
+  .layers .seg span, .burn .seg span { padding: 5px 0; text-align: center; }
   .heat text, .rows text, .layer text { font-size: 13px; }                 /* the drawings are 340 to 412 units wide, so text shrinks with them */
 }
 /* Very narrow (a 320 px phone, or 400% zoom): the slider gets its own full-width row, and the years may wrap. */
-@media (max-width: 400px) {
+@media (max-width: 360px) {
   .timebar { grid-template-areas: "out play" "slider slider" "ticks ticks" "years years"; }
   .hour-ctl { display: contents; }
   #hour-out { grid-area: out; }

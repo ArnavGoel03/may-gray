@@ -535,6 +535,27 @@ try {
   check("the band is labelled", (await yr.locator("#strip text.note", { hasText: /^May and June$/ }).count()) === 1);
   const noteBoxes = await yr.$$eval("#strip text.note", (ts) => ts.map((t) => { const r = t.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; }));
   check("strip labels do not overlap", noteBoxes.every((a, i) => noteBoxes.every((b, j) => j <= i || a[2] <= b[0] || b[2] <= a[0] || a[3] <= b[1] || b[3] <= a[1])), JSON.stringify(noteBoxes));
+  // Concentric corners: where a rounded box sits inside a rounded ancestor near its corner, its radius is the ancestor's minus the
+  // inset between them, so both curves share a centre. Measured from the rendered page; pills and circles are skipped.
+  const nested = await yr.evaluate(() => {
+    const radius = (el) => parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0, bad = [];
+    for (const el of document.querySelectorAll("body *")) {
+      const ri = radius(el), b = el.getBoundingClientRect();
+      if (!ri || ri > b.height / 2 - 0.5 || !b.width || getComputedStyle(el).visibility === "hidden") continue;  // none, or a pill or circle
+      let up = el.parentElement;
+      while (up && !radius(up)) up = up.parentElement;
+      if (!up) continue;
+      const ro = radius(up), a = up.getBoundingClientRect();
+      if (ro > a.height / 2 - 0.5) continue;
+      for (const [dx, dy] of [[b.left - a.left, b.top - a.top], [a.right - b.right, b.top - a.top], [b.left - a.left, a.bottom - b.bottom], [a.right - b.right, a.bottom - b.bottom]]) {
+        if (dx > ro || dy > ro) continue;  // this corner is not inside the ancestor's curve
+        const want = Math.max(ro - Math.min(dx, dy), 0);
+        if (Math.abs(ri - want) > 1) { bad.push(`${el.tagName.toLowerCase()}${el.id ? "#" + el.id : el.className && typeof el.className === "string" ? "." + el.className.split(" ")[0] : ""} r${ri} in r${ro}, inset ${Math.round(Math.min(dx, dy))}`); break; }
+      }
+    }
+    return bad;
+  });
+  check("nested rounded corners are concentric", nested.length === 0, nested.join("; "));
   const daysIn = (series, y) => range(0, YJ.daily.n - 1).filter((k) => dayDate(k).getUTCFullYear() === y && [4, 5].includes(dayDate(k).getUTCMonth()) && YJ.daily[series][k] !== YJ.noValue && YJ.daily[series][k] > 50).length;
   const stripCaption = (series, name) => `In May and June, the ${name} was more than half cloudy on ${daysIn(series, 2023)} of ${windowLength(2023)} days in 2023, ${daysIn(series, 2024)} in 2024 and ${daysIn(series, 2025)} in 2025.`;
   check("strip caption for the coast", (await text("#strip-caption")) === stripCaption("coast", "coast"), await text("#strip-caption"));

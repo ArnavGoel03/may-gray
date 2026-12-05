@@ -18,7 +18,7 @@ const HIT_R = 22;         // radius of the invisible press target around a place
 const HIT_CSS = 14;       // ...but never under 14 CSS px on screen (a 28 px target for a finger on a phone)
 const HIT_MAX = 50;       // ...and never over 50 map units, half the gap between the closest two places (UC San Diego, Downtown)
 export const DOT_R = 5.5, DOT_CSS = 3.5;  // dot radius in map units, and the smallest it may look on screen, in CSS px
-const LABEL_GAP = 4.5;    // map units between a place dot's edge and its label
+export const LABEL_GAP = 4.5;  // map units between a place dot's edge and its label, on both maps
 const DRAG_PX = 6;        // a press that moves further than this before release is a drag, not a pick
 const BAR_MAX = 0.3;      // the pinned hour bar may cover at most this share of the window height, else it scrolls away
 const BAR_GAP = 8;        // px kept between the pinned bar and whatever a focus or jump scrolls to under it
