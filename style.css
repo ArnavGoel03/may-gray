@@ -345,10 +345,23 @@ footer p { margin: 0 0 4px; max-width: 96ch; }
    minimum font size): it then scrolls with the page instead. */
 html.bar-static { scroll-padding-top: 0; }
 html.bar-static .timebar { position: static; }
+/* Section 5: the Hovmoller figure beside the marine layer sketch */
+.why-pair { display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr); gap: var(--gap); align-items: start; }
+.why-pair .cross { max-width: none; }
+.hov-col .status { margin: 0 0 12px; }
+#hov-chart { aspect-ratio: 480 / 300; cursor: crosshair; touch-action: manipulation; }
+#hov-chart text { font: 9.5px var(--font-sans); fill: var(--muted); }
+#hov-chart .places text { fill: var(--ink); font-weight: 600; }
+#hov-chart .axis line, #hov-chart .places line { stroke: var(--muted); stroke-width: 1; }
+#hov-chart .burn-line { fill: none; stroke: var(--ink); stroke-width: 2; stroke-linejoin: round; pointer-events: none; }
+#hov-chart .hover { fill: none; stroke: var(--ink); stroke-width: 1.5; pointer-events: none; }
+@media (max-width: 900px) { .why-pair { grid-template-columns: minmax(0, 1fr); } }  /* stacked on a phone */
+@media (max-width: 640px) { #hov-chart text { font-size: 13px; } }
+
 /* Windows high contrast: the map, legend and chart colours are the data, so they keep their own colours, and the
    picked year gets an outline because its white pill is removed. */
 @media (forced-colors: active) {
-  #map, #burn, .scale, #line, .heat, #strip, .cross, .layer { forced-color-adjust: none; }
+  #map, #burn, .scale, #line, .heat, #strip, .cross, .layer, #hov-chart { forced-color-adjust: none; }
   .seg input:checked + span { outline: 2px solid Highlight; }
   #play { border: 1px solid ButtonText; }
   input[type="range"]::-webkit-slider-runnable-track { background: CanvasText; }

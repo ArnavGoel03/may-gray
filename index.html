@@ -114,6 +114,20 @@
       <p class="prose">In late spring the ocean off San Diego is still cold while the land warms quickly. Air resting on the cold water is cool and damp, and a layer of warmer air sits above it like a lid. Low cloud forms under that lid and drifts ashore overnight.</p>
       <p class="prose">After sunrise the land heats the air from below, and the cloud thins from its inland edge back towards the beach. That is the retreat the first map shows, and it is why a valley clears hours before the coast.</p>
       <p class="prose">Winter cloud is different. It arrives with storms that cover the coast and the valleys alike, which is why the winter months above show almost no gap between them.</p>
+      <div class="why-pair">
+      <div class="hov-col">
+        <p class="status year-status">Loading the full-year data.</p>
+        <figure class="hov year-body" hidden>
+          <h3 id="hov-title"></h3>
+          <fieldset class="years">
+            <legend class="vh">Month to show</legend>
+            <div class="seg" id="hov-months"></div>
+          </fieldset>
+          <svg id="hov-chart" role="img" aria-label=""></svg>  <!-- the label is the caption, written by hov.js -->
+          <div class="legend"><svg id="hov-scale" class="scale" aria-hidden="true"></svg></div>
+          <figcaption id="hov-caption" aria-live="polite"></figcaption>
+        </figure>
+      </div>
       <figure class="cross">
         <svg viewBox="0 0 520 300" role="img" aria-label="Cross-section from the cold ocean on the left to warm land on the right: low cloud sits under a layer of warmer air and clears from its inland edge first as the land heats up.">
           <defs>
@@ -136,6 +150,7 @@
           <text class="fig-label" x="300" y="236">Land heats up</text>
         </svg>
       </figure>
+      </div>
       <!-- the layers figure is worded and shown by layers.js, only when data/layers.bin has loaded -->
       <p class="prose" id="layers-intro" hidden></p>
       <figure class="layers" id="layers" hidden>

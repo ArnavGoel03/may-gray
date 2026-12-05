@@ -17,7 +17,7 @@ const hours = () => meta.hours;
 const classes = () => hours().length + 1;  // one per hour of the day, and one for never clearing by the last of them
 /** The class of a series of readings: 0 is clear by the first hour, hours.length is never, NaN is no reading at the first
  *  hour. An hour counts as clear once fewer than CLEAR_AT percent of days were cloudy, as in section 1. */
-const burnClass = (read) => {
+export const burnClass = (read) => {
   if (Number.isNaN(read(hours()[0]))) return NaN;
   const k = hours().findIndex((h) => read(h) < CLEAR_AT);
   return k < 0 ? hours().length : k;
@@ -28,7 +28,9 @@ const never = (c) => c === hours().length;
 const lastHour = () => hourLabel(hours()[hours().length - 1]);
 const placeClass = (name) => burnClass((h) => cloudy(month, h, at(name)));
 /** "by 9 AM", or "not by 4 PM" for the never class. */
-const byWords = (c) => (never(c) ? `not by ${lastHour()}` : `by ${hourLabel(hours()[c])}`);
+export const byWords = (c) => (never(c) ? `not by ${lastHour()}` : `by ${hourLabel(hours()[c])}`);
+/** "was usually still gray at 4 PM" for the never class; null for a clearing hour, which the caller words with byWords. */
+export const clause = (c) => (never(c) ? `was usually still gray at ${lastHour()}` : null);
 
 export function buildBurn() {
   const svg = d3.select("#burn");
@@ -54,8 +56,7 @@ function render() {
   });
   const [coast, valley] = [placeClass("UC San Diego"), placeClass("El Cajon")];
   notes.select("text").text((d) => { const c = d.name === "El Cajon" ? valley : coast; return `${d.name}: ${Number.isNaN(c) ? NO_READING : byWords(c)}`; });
-  // "was usually clear by 9 AM" reads for a clearing hour; the never class needs its own words
-  const clause = (c) => (never(c) ? `was usually still gray at ${lastHour()}` : null);
+  // "was usually clear by 9 AM" reads for a clearing hour; the never class needs its own words (clause)
   const text = [coast, valley].some(Number.isNaN) ? NO_READING
     : `In ${monthName(month)}, El Cajon ${clause(valley) ?? `was usually clear ${byWords(valley)}`}; `
       + `UC San Diego ${clause(coast) ?? byWords(coast)}.`;
