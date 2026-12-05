@@ -348,6 +348,8 @@ html.bar-static .timebar { position: static; }
 /* Section 5: the Hovmoller figure beside the marine layer sketch */
 .why-pair { display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr); gap: var(--gap); align-items: start; }
 .why-pair .cross { max-width: none; }
+.hov .years { margin-bottom: 12px; }
+.hov .seg { display: flex; flex-wrap: wrap; }  /* twelve months do not fit one row on a phone */
 .hov-col .status { margin: 0 0 12px; }
 #hov-chart { aspect-ratio: 480 / 300; cursor: crosshair; touch-action: manipulation; }
 #hov-chart text { font: 9.5px var(--font-sans); fill: var(--muted); }

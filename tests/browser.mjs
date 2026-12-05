@@ -79,6 +79,35 @@ const rand = () => (seed = (seed * 1664525 + 1013904223) % 4294967296) / 4294967
 /** Words of a place's burn-off class, as the page's annotations write them. */
 const burnWords = (c) => (c === YJ.hours.length ? "not by 4 PM" : `by ${HOUR_NAMES[YJ.hours[c]]}`);
 const placeBurn = (place, month) => firstClear(YJ.hours.map((h) => boxCloudy(place, month, h)));
+// Section 5's Hovmoller figure: the transect Pacific Beach, El Cajon, Alpine sampled every 0.02 degrees, read here with code of its own.
+const HOV_PLACES = ["Pacific Beach", "El Cajon", "Alpine"];
+const haversineKm = ([la1, lo1], [la2, lo2]) => {
+  const r = (d) => (d * Math.PI) / 180;
+  const a = Math.sin(r(la2 - la1) / 2) ** 2 + Math.cos(r(la1)) * Math.cos(r(la2)) * Math.sin(r(lo2 - lo1) / 2) ** 2;
+  return 2 * 6371 * Math.asin(Math.sqrt(a));
+};
+/** Sample points {lat, lon, km, i, j} of the two legs, each split into equal parts of at most one grid step; `at` maps a place to its sample. */
+function hovTransect() {
+  const pts = HOV_PLACES.map((n) => PL.places[n]), out = [], at = {};
+  for (let leg = 0; leg < 2; leg++) {
+    const [a, b] = [pts[leg], pts[leg + 1]], n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / YJ.step - 1e-9);
+    for (let k = leg ? 1 : 0; k <= n; k++) {
+      const lat = a[0] + (b[0] - a[0]) * k / n, lon = a[1] + (b[1] - a[1]) * k / n, prev = out[out.length - 1];
+      out.push({ lat, lon, km: prev ? prev.km + haversineKm([prev.lat, prev.lon], [lat, lon]) : 0, i: rnd((lat - YJ.lat0) / YJ.step), j: rnd((lon - YJ.lon0) / YJ.step) });
+    }
+    at[HOV_PLACES[leg + 1]] = out.length - 1;
+  }
+  at[HOV_PLACES[0]] = 0;
+  return { cols: out, at };
+}
+/** The share cloudy (rounded) at each hour for the 3 x 3 box around one grid cell, NaN where no cell has a value. */
+const hovReadings = (c, month) => YJ.hours.map((h) => {
+  const vals = [];
+  for (let i = Math.max(c.i - 1, 0); i <= Math.min(c.i + 1, YJ.nlat - 1); i++) for (let j = Math.max(c.j - 1, 0); j <= Math.min(c.j + 1, YJ.nlon - 1); j++) { const v = yearCell(month, h, i, j); if (!Number.isNaN(v)) vals.push(v); }
+  return vals.length ? rnd(mean(vals)) : NaN;
+});
+const hovCaption = (month, valley, coast) => `In ${MONTH_NAMES[month - 1]}, El Cajon ${valley === YJ.hours.length ? "was usually still gray at 4 PM" : `was usually clear ${burnWords(valley)}`}; `
+  + `Pacific Beach ${coast === YJ.hours.length ? "was usually still gray at 4 PM" : burnWords(coast)}.`;
 /** The labels on the burn-off map and its legend, measured in the browser: every one inside its svg and none touching another. */
 const burnProblems = (pg) => pg.evaluate(() => {
   const out = [];
@@ -340,6 +369,11 @@ try {
   }).map((t) => t.textContent));
   check("year chart labels fit on a phone", phoneClipped.length === 0, phoneClipped.join(", "));
   check("no sideways scroll on a phone after the year charts", (await phone.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)) <= 0);
+  const hovBox = await phone.locator("#hov-chart").boundingBox(), crossBox = await phone.locator(".cross").boundingBox(), monthsBox = await phone.locator("#hov-months").boundingBox();
+  check("the section 5 figure has no sideways scroll at 390 px", hovBox.x + hovBox.width <= 390.5 && monthsBox.x + monthsBox.width <= 390.5, `${hovBox.x + hovBox.width} ${monthsBox.x + monthsBox.width}`);
+  check("the marine layer sketch stacks under the figure on a phone", crossBox.y >= hovBox.y + hovBox.height && Math.abs(crossBox.width - (await phone.locator("#hov-chart").evaluate((e) => e.closest("figure").getBoundingClientRect().width))) < 1);
+  const hovClipped = await phone.$$eval("#hov-chart text", (ts) => ts.filter((t) => { const box = t.ownerSVGElement.getBoundingClientRect(), r = t.getBoundingClientRect(); return r.left < box.left - 0.5 || r.right > box.right + 0.5; }).map((t) => t.textContent));
+  check("the figure's labels fit on a phone", hovClipped.length === 0, hovClipped.join(", "));
   await phone.close();
 
   // Chromium's tap adjustment snaps to the nearest target; a long label must not be one on a touch screen
@@ -448,7 +482,7 @@ try {
   const text = async (sel) => (await yr.locator(sel).textContent()).trim();
   check("tag reads DSC 106 Final Project", (await text(".tag")) === "DSC 106 Final Project");
   check("no placeholders left", !(await yr.locator("body").innerText()).includes("Planned for the final version") && (await yr.locator(".planned").count()) === 0);
-  check("year sections are not left loading", await yr.locator(".year-status").evaluateAll((els) => els.length === 5 && els.every((e) => e.hidden)));
+  check("year sections are not left loading", await yr.locator(".year-status").evaluateAll((els) => els.length === 6 && els.every((e) => e.hidden)));
   check("footer carries the full-year sentence", (await text("#source")).includes("Sections 2 to 6 use the same product for every day of 2023 to 2025, binned by Pacific local time."));
   // stepped ramp: ten legend steps, a tick at 50% in the middle of the bar, and a hatch for the cells left out
   check("legend has ten steps", (await yr.locator("#legend rect").count()) === 10);
@@ -719,6 +753,60 @@ try {
   check("the burn-off labels and legend fit and keep apart on a desktop", (await burnProblems(yr)).length === 0, (await burnProblems(yr)).join(", "));
   await yr.locator("#burn-months label", { hasText: /^Jun$/ }).click();  // back to the default for the sections below
 
+  // Section 5: the Hovmoller figure (distance along the transect by hour)
+  const HOV = hovTransect();
+  const legendFills = await yr.$$eval("#legend rect", (rs) => rs.map((r) => r.getAttribute("fill")));
+  const hovRects = () => yr.$$eval("#hov-chart .cells rect", (rs) => rs.map((r) => ({ col: +r.dataset.col, hour: +r.dataset.hour, cloudy: r.dataset.cloudy, fill: r.getAttribute("fill"), y: +r.getAttribute("y"), h: +r.getAttribute("height") })));
+  const hovPickCols = [0, HOV.at["El Cajon"], Math.floor(HOV.cols.length / 2)];
+  const hovSeen = {};
+  check("the figure has one column per sample and one row per hour", (await yr.locator("#hov-chart .cells rect").count()) === HOV.cols.length * YJ.hours.length, `${await yr.locator("#hov-chart .cells rect").count()} vs ${HOV.cols.length * YJ.hours.length}`);
+  for (const month of [6, 10, 1]) {
+    await yr.locator("#hov-months label", { hasText: new RegExp(`^${MONTH_NAMES[month - 1].slice(0, 3)}$`) }).click();
+    const rects = await hovRects();
+    hovSeen[month] = rects.map((r) => r.cloudy).join("|");
+    if (month !== 1) {
+      const wrong = [];
+      for (const ci of hovPickCols) YJ.hours.forEach((h, k) => {
+        const want = hovReadings(HOV.cols[ci], month)[k], r = rects.find((q) => q.col === ci && q.hour === h);
+        const fill = Number.isNaN(want) ? "url(#hatch-hov)" : legendFills[Math.min(9, Math.floor(want / 10))];
+        if (r.cloudy !== (Number.isNaN(want) ? "" : String(want)) || r.fill !== fill) wrong.push(`${MONTH_NAMES[month - 1]} col ${ci} ${h}h: ${r.cloudy} ${r.fill} vs ${want} ${fill}`);
+      });
+      check(`the figure's cells at three sample positions in ${MONTH_NAMES[month - 1]}`, wrong.length === 0, wrong.slice(0, 3).join("; "));
+    }
+    // the step line: the first hour under half of days cloudy in every column, drawn at the top edge of that hour's row
+    const wantSteps = HOV.cols.map((c) => firstClear(hovReadings(c, month)));
+    const gotSteps = (await yr.locator("#hov-chart .burn-line").getAttribute("data-steps")).split(",").map((v) => (v === "" ? -1 : +v));
+    check(`the burn-off step in every column in ${MONTH_NAMES[month - 1]}, El Cajon at ${wantSteps[HOV.at["El Cajon"]]} and Pacific Beach at ${wantSteps[0]}`, JSON.stringify(gotSteps) === JSON.stringify(wantSteps), gotSteps.join(","));
+    const d = await yr.locator("#hov-chart .burn-line").getAttribute("d");
+    const ys = [...d.matchAll(/[MV][\d.]*?(?:,)?([\d.]+)(?=[HV]|$)/g)].map((m) => +m[1]);
+    const wantY = HOV.cols.map((c, ci) => { const k = wantSteps[ci]; const r = k === YJ.hours.length ? rects.find((q) => q.col === ci && q.hour === YJ.hours[k - 1]) : rects.find((q) => q.col === ci && q.hour === YJ.hours[k]); return k === YJ.hours.length ? r.y + r.h - 0.5 : r.y; });
+    check(`the step line is drawn at each column's first clear hour in ${MONTH_NAMES[month - 1]} (the bottom edge when never)`, ys.length === wantY.length && ys.every((y, ci) => Math.abs(y - wantY[ci]) < 0.05), `${ys.slice(0, 5)} vs ${wantY.slice(0, 5)}`);
+    const caption = hovCaption(month, wantSteps[HOV.at["El Cajon"]], wantSteps[0]);
+    check(`the figure caption in ${MONTH_NAMES[month - 1]}`, (await text("#hov-caption")) === caption, `${await text("#hov-caption")} vs ${caption}`);
+    check(`the figure says the same in its label in ${MONTH_NAMES[month - 1]}`, (await yr.locator("#hov-chart").getAttribute("aria-label")) === caption && (await yr.locator("#hov-chart").getAttribute("role")) === "img");
+    if (month === 6) check("the June caption reads as the spec words it", caption === "In June, El Cajon was usually clear by 10 AM; Pacific Beach by noon.", caption);
+    if (month === 1) check("the January caption is the spec's words for a clearing place", caption === "In January, El Cajon was usually clear by 8 AM; Pacific Beach by 8 AM.", caption);
+  }
+  check("switching the month redraws the figure", new Set(Object.values(hovSeen)).size === 3);
+  check("the figure's title is the one the owner will approve", (await text("#hov-title")) === "Pacific Beach to Alpine, hour by hour");
+  const hovX = await yr.$$eval("#hov-chart .places line", (ls) => ls.map((l) => +l.getAttribute("x1")));
+  const kmOf = HOV_PLACES.map((n) => HOV.cols[HOV.at[n]].km);
+  check("the three places sit on the axis at their distances", JSON.stringify(await yr.locator("#hov-chart .places text").allTextContents()) === JSON.stringify(HOV_PLACES)
+    && Math.abs((hovX[1] - hovX[0]) / (hovX[2] - hovX[0]) - kmOf[1] / kmOf[2]) < 0.002, `${hovX} vs ${kmOf}`);
+  check("axis ticks every 10 km", JSON.stringify(await yr.locator("#hov-chart .axis text").allTextContents()) === JSON.stringify(range(0, Math.floor((kmOf[2] - 1e-9) / 10)).map((k) => `${k * 10} km`)));
+  check("the hours run 8 AM at the top to 4 PM at the bottom", JSON.stringify(await yr.locator("#hov-chart .hours text").allTextContents()) === JSON.stringify(YJ.hours.map((h) => HOUR_NAMES[h])));
+  await yr.locator("#hov-months label", { hasText: /^Jun$/ }).click();
+  const hovCell = yr.locator(`#hov-chart rect[data-col="${HOV.at["El Cajon"]}"][data-hour="10"]`);
+  await hovCell.scrollIntoViewIfNeeded();
+  await hovCell.hover();
+  await yr.mouse.move(2, 2);
+  await hovCell.hover();
+  const hovWant = hovReadings(HOV.cols[HOV.at["El Cajon"]], 6)[2];
+  check("hovering a cell shows the page's reading sentence", (await yr.locator("#tip").isVisible()) && (await text("#tip")).includes(`Cloudy on ${hovWant}% of days at 10 AM.`), await text("#tip"));
+  await yr.mouse.move(2, 2);
+  check("the figure's tooltip hides when the pointer leaves", await yr.locator("#tip").isHidden());
+  check("the figure's labels stay inside it", (await inside("#hov-chart")).length === 0, (await inside("#hov-chart")).join(", "));
+
   // Section 6: the takeaway
   const june8 = rnd((100 - coastCloudy(6, 8)) / 10);
   const valleys = PL.inland.map((n) => [n, 100 - boxCloudy(n, 6, 10)]).sort((a, b) => b[1] - a[1])[0];
@@ -824,6 +912,19 @@ try {
   const hatchExpected = Array.from({ length: YJ.nlat * YJ.nlon }, (_, k) => k).filter((k) => Number.isNaN(yearCell(3, 8, Math.floor(k / YJ.nlon), k % YJ.nlon))).length
     + boxCells("El Cajon").filter(([i, j]) => !Number.isNaN(yearCell(3, 8, i, j))).length;
   check("a place with no reading at 8 AM says so and its squares are hatched", none === "Not enough scans to say." && !none.includes("NaN") && hatched === hatchExpected, `${none} / ${hatched} of ${hatchExpected}`);
+  // the figure's other words: a column that never clears runs along the bottom edge, and a column with no reading is hatched and breaks the line
+  const hovNever = HOV.at["El Cajon"];
+  const neverRects = async () => never.$$eval("#hov-chart .cells rect", (rs) => rs.map((r) => ({ col: +r.dataset.col, hour: +r.dataset.hour, fill: r.getAttribute("fill"), y: +r.getAttribute("y"), h: +r.getAttribute("height") })));
+  const hovSteps = async () => (await never.locator("#hov-chart .burn-line").getAttribute("data-steps")).split(",");
+  const june = await hovSteps(), juneRects = await neverRects(), bottom = juneRects.filter((r) => r.col === hovNever && r.hour === 16)[0];
+  const juneYs = [...(await never.locator("#hov-chart .burn-line").getAttribute("d")).matchAll(/[MV][\d.]*?(?:,)?([\d.]+)(?=[HV]|$)/g)].map((m) => +m[1]);
+  check("a column that never clears is a step on the bottom edge and the caption says still gray", june[hovNever] === String(YJ.hours.length) && Math.abs(juneYs[hovNever] - (bottom.y + bottom.h - 0.5)) < 0.05
+    && (await never.locator("#hov-caption").textContent()) === "In June, El Cajon was usually still gray at 4 PM; Pacific Beach by noon.", `${june[hovNever]} ${juneYs[hovNever]} ${await never.locator("#hov-caption").textContent()}`);
+  await never.locator("#hov-months label", { hasText: /^Mar$/ }).click();
+  const marSteps = await hovSteps(), marRects = await neverRects();
+  check("a column with no reading at 8 AM is hatched and breaks the step line", marSteps[hovNever] === "" && marSteps[hovNever - 1] !== "" && marSteps[hovNever + 1] !== ""
+    && marRects.find((r) => r.col === hovNever && r.hour === 8).fill === "url(#hatch-hov)" && (await never.locator("#hov-caption").textContent()) === "Not enough scans to say."
+    && ((await never.locator("#hov-chart .burn-line").getAttribute("d")).match(/M/g) || []).length === 2, marSteps.join(","));
   await never.close();
   // the layers are slower than the year data: the year sections draw first and the layers parts appear when they arrive
   const late = await browser.newPage({ viewport: { width: 1440, height: 900 } });
@@ -865,14 +966,15 @@ try {
   await slow.goto(baseURL, { waitUntil: "load" });
   await slow.waitForSelector("#map .cells rect[fill]", { timeout: 10000 });
   check("section 1 is ready while the year data loads", await slow.locator("#status").isHidden());
-  check("sections say the year data is loading", (await slow.locator(".year-status").evaluateAll((els) => els.length === 5 && els.every((e) => !e.hidden && e.textContent === "Loading the full-year data."))) && (await slow.locator(".year-body").evaluateAll((els) => els.every((e) => e.hidden))));
+  check("sections say the year data is loading", (await slow.locator(".year-status").evaluateAll((els) => els.length === 6 && els.every((e) => !e.hidden && e.textContent === "Loading the full-year data."))) && (await slow.locator(".year-body").evaluateAll((els) => els.every((e) => e.hidden))));
   await slow.waitForFunction(() => [...document.querySelectorAll(".year-status")].every((e) => e.hidden), null, { timeout: 10000 });
   await slow.close();
   const noYear = await browser.newPage({ viewport: { width: 1280, height: 900 } });
   await noYear.route("**/data/year.bin", (route) => route.abort());
   await noYear.goto(baseURL, { waitUntil: "networkidle" });
   await noYear.waitForFunction((msg) => [...document.querySelectorAll(".year-status")].every((e) => e.textContent === msg), FULL_YEAR_FAILED, { timeout: 10000 });
-  check("year data failure says so in every year section", await noYear.locator(".year-status").evaluateAll((els) => els.length === 5 && els.every((e) => !e.hidden && e.classList.contains("error"))) && (await noYear.locator(".year-body").evaluateAll((els) => els.every((e) => e.hidden))));
+  check("year data failure says so in every year section", await noYear.locator(".year-status").evaluateAll((els) => els.length === 6 && els.every((e) => !e.hidden && e.classList.contains("error"))) && (await noYear.locator(".year-body").evaluateAll((els) => els.every((e) => e.hidden))));
+  check("year data failure shows the failure line in the section 5 figure", (await noYear.locator(".hov-col .year-status").textContent()) === FULL_YEAR_FAILED && (await noYear.locator(".hov-col .year-status").isVisible()) && (await noYear.locator("figure.hov").isHidden()));
   await noYear.locator("#hour").fill("3");
   check("section 1 still works without the year data", (await noYear.locator("#hour-out").textContent()) === "11 AM" && (await noYear.locator("#status").isHidden()) && (await noYear.locator("#views").isVisible()));
   await noYear.close();
