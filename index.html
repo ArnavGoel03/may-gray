@@ -12,6 +12,11 @@
     <p class="tag">DSC 106 Final Project</p>
     <h1>When Does the May Gray Burn Off?</h1>
     <p class="lede">In May and June, San Diego mornings usually start under a low gray cloud deck, which people call May Gray and June Gloom. How long it lasts depends on where you are standing.</p>
+    <section class="hook" id="hook" aria-labelledby="hook-q">  <!-- guess first; hook.js enables the choices once the year data has loaded -->
+      <p class="hook-q" id="hook-q">Guess first: at 8 AM on a June morning, how often is Pacific Beach clear?</p>
+      <div class="hook-choices"><button type="button" disabled>Most days</button><button type="button" disabled>About half</button><button type="button" disabled>About 1 day in 10</button></div>
+      <p class="hook-answer" id="hook-answer" role="status" hidden></p>
+    </section>
     <p class="howto" id="howto" hidden></p>  <!-- numbers filled from the data once it has loaded -->
     <p class="status" id="status" role="status">Loading the cloud data.</p>
     <noscript><style>#status, .pending, .year-status { display: none; }</style><p class="status error">This page draws its map and chart with JavaScript, which is turned off in this browser.</p></noscript>
@@ -55,7 +60,7 @@
     </div>
 
     <section class="step" aria-labelledby="s1b">
-      <h2 id="s1b"><span class="num">2</span> When it clears</h2>
+      <h2 id="s1b"><span class="num">2</span> But inland, it clears hours sooner</h2>
       <p class="prose">Each square is coloured by the first hour, from 8 AM on, when it was clear on at least half the days of the month you pick. Lighter means earlier.</p>
       <p class="status year-status">Loading the full-year data.</p>
       <div class="year-body" hidden>
@@ -72,7 +77,7 @@
     </section>
 
     <section class="step" aria-labelledby="s2">
-      <h2 id="s2"><span class="num">3</span> The gray has a season</h2>
+      <h2 id="s2"><span class="num">3</span> And it depends on the month</h2>
       <p class="prose">The map above covers May and June. Across the whole year the picture changes. Each square below is one month at one hour: darker means cloudy on more days. Choose a place here, or click one on the map, to set it against the coast.</p>
       <p class="status year-status">Loading the full-year data.</p>
       <div class="year-body" hidden>  <!-- shown by sections.js once year.json and year.bin have loaded -->
@@ -166,7 +171,7 @@
     </section>
 
     <section class="step" aria-labelledby="s5">
-      <h2 id="s5"><span class="num">6</span> Plan around it</h2>
+      <h2 id="s5"><span class="num">6</span> So start inland, or wait for fall</h2>
       <p class="prose">Choose a place, a month and an hour to see how often the sky there was clear in 2023 to 2025. This counts the past three years. <span id="plan-forecast">It is not a forecast, and the satellite counts any cloud, including thin high cloud.</span></p>
       <p class="status year-status">Loading the full-year data.</p>
       <div class="year-body" hidden>

@@ -244,9 +244,10 @@ try {
   check("a drag across the map does not pick", (await page.locator("#line-title").textContent()) === titleBeforeDrag);
   await page.mouse.move(2, 2);
   // put the whole map in view just under the pinned hour bar, so the click lands whatever the header height
-  const barBottom = await page.evaluate(() => document.getElementById("timebar").getBoundingClientRect().bottom);
-  const mapTop = await page.evaluate(() => document.getElementById("map").getBoundingClientRect().top);
-  await page.evaluate((dy) => scrollBy(0, dy), mapTop - barBottom - 8);
+  for (let pass = 0; pass < 2; pass++) {  // twice: the bar only pins once the page has scrolled, which moves its bottom edge
+    const gap = await page.evaluate(() => document.getElementById("map").getBoundingClientRect().top - document.getElementById("timebar").getBoundingClientRect().bottom);
+    await page.evaluate((dy) => scrollBy(0, dy), gap - 8);
+  }
   const mapBox = await page.locator("#map").boundingBox();
   const cellXY = ({ i, j }) => [mapBox.x + ((j + 0.5) / GRID.nlon) * mapBox.width, mapBox.y + (1 - (i + 0.5) / GRID.nlat) * mapBox.height];
   await page.mouse.click(...cellXY(MASKED_CELL));
@@ -717,7 +718,14 @@ try {
   const swatches = await yr.$$eval("#burn-scale rect", (rs) => rs.map((r) => r.getAttribute("fill")));
   const legendText = await yr.$$eval("#burn-scale text", (ts) => ts.map((t) => t.textContent));  // the first line of each name, then the second
   check("the burn-off paragraph", (await text("section[aria-labelledby=s1b] .prose")) === "Each square is coloured by the first hour, from 8 AM on, when it was clear on at least half the days of the month you pick. Lighter means earlier.");
-  check("the burn-off section is numbered 2 and the later ones follow", (await yr.locator("h2 .num").allTextContents()).join(",") === "1,2,3,4,5,6" && (await text("#s1b")) === "2 When it clears");
+  // The guess-first hook: choices enabled once the year data loads; a pick reveals the answer read from the data
+  const hookBtns = yr.locator("#hook button");
+  check("the hook offers three enabled choices", (await hookBtns.count()) === 3 && (await hookBtns.evaluateAll((bs) => bs.every((b) => !b.disabled))) && (await yr.locator("#hook-answer").isHidden()));
+  await hookBtns.nth(0).click();
+  const hookAnswer = await text("#hook-answer");
+  check("a hook pick reveals the June 8 AM Pacific Beach answer and marks the right choice", /^About \d+ days? in 10\. Drag the hour to see where it clears first\.$/.test(hookAnswer)
+    && (await hookBtns.evaluateAll((bs) => bs.every((b) => b.disabled) && bs.filter((b) => b.classList.contains("right")).length === 1 && bs[0].classList.contains("picked") && bs[2].classList.contains("right"))), hookAnswer);
+  check("the burn-off section is numbered 2 and the later ones follow", (await yr.locator("h2 .num").allTextContents()).join(",") === "1,2,3,4,5,6" && (await text("#s1b")) === "2 But inland, it clears hours sooner");
   check("the burn-off legend has ten swatches named in order", swatches.length === 10 && JSON.stringify(BURN_LABELS.map((_, c) => [legendText[c], legendText[10 + c]].filter(Boolean).join(" "))) === JSON.stringify(BURN_LABELS), JSON.stringify(legendText));
   const lum = (rgb) => { const [r, g, b] = rgb.match(/\d+(\.\d+)?/g).map(Number); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
   check("the ten swatches are distinct and run from light to dark", swatches.every((c, k) => k === 0 || lum(c) < lum(swatches[k - 1])), swatches.join("|"));
@@ -968,6 +976,7 @@ try {
   await noYear.goto(baseURL, { waitUntil: "networkidle" });
   await noYear.waitForFunction((msg) => [...document.querySelectorAll(".year-status")].every((e) => e.textContent === msg), FULL_YEAR_FAILED, { timeout: 10000 });
   check("year data failure says so in every year section", await noYear.locator(".year-status").evaluateAll((els) => els.length === 6 && els.every((e) => !e.hidden && e.classList.contains("error"))) && (await noYear.locator(".year-body").evaluateAll((els) => els.every((e) => e.hidden))));
+  check("year data failure hides the guess-first hook", await noYear.locator("#hook").isHidden());
   check("year data failure shows the failure line in the section 5 figure", (await noYear.locator(".hov-col .year-status").textContent()) === FULL_YEAR_FAILED && (await noYear.locator(".hov-col .year-status").isVisible()) && (await noYear.locator("figure.hov").isHidden()));
   await noYear.locator("#hour").fill("3");
   check("section 1 still works without the year data", (await noYear.locator("#hour-out").textContent()) === "11 AM" && (await noYear.locator("#status").isHidden()) && (await noYear.locator("#views").isVisible()));

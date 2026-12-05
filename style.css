@@ -77,6 +77,20 @@ h1 {
   line-height: 1.06; letter-spacing: -0.03em; text-wrap: balance;
 }
 .lede { margin: 6px 0 10px; font-size: 1.3rem; line-height: 1.4; letter-spacing: -0.015em; color: var(--ink-soft); max-width: var(--measure); text-wrap: pretty; }
+/* The guess-first hook: three capsule choices; after a pick the right one turns dark and a wrong pick is struck through. */
+.hook { margin: 14px 0 12px; max-width: var(--measure); }
+.hook-q { margin: 0 0 8px; font-weight: 600; text-wrap: pretty; }
+.hook-choices { display: flex; flex-wrap: wrap; gap: 8px; }
+.hook-choices button {
+  padding: 6px 14px; font: inherit; cursor: pointer; color: var(--ink); background: var(--panel);
+  border: 1px solid var(--inset); border-radius: var(--r-pill); box-shadow: var(--shadow-md);
+  transition: background 0.15s var(--ease), color 0.15s var(--ease);
+}
+.hook-choices button:hover:enabled { background: var(--accent-soft); }
+.hook-choices button:disabled { cursor: default; }
+.hook-choices button.right { color: var(--panel); background: var(--ink); border-color: var(--ink); }
+.hook-choices button.picked:not(.right) { color: var(--muted); text-decoration: line-through; }
+.hook-answer { margin: 10px 0 0; font-size: 1.05rem; font-weight: 600; color: var(--ink); text-wrap: pretty; }
 .howto { margin: 0; font-size: 0.95rem; color: var(--ink-soft); max-width: var(--measure); text-wrap: pretty; }
 .status { margin: 8px 0 0; font-size: 0.9rem; color: var(--muted); }
 .status.error { color: var(--accent); font-weight: 600; }

@@ -9,6 +9,7 @@ import { buildDaily } from "./daily.js";
 import { buildPlanner, showPlannerLayers } from "./planner.js";
 import { buildLayers } from "./layers.js";
 import { buildRemember } from "./remember.js";
+import { buildHook, hideHook } from "./hook.js";
 
 export async function start() {
   try {
@@ -20,6 +21,7 @@ export async function start() {
     buildDaily();
     buildPlanner();
     buildRemember();
+    buildHook();
     fitChartText();
     setYearStatus(null);
     // The layers are optional and slower than the year data: their parts appear when they arrive, and never delay the rest.
@@ -28,5 +30,6 @@ export async function start() {
     console.error(err);
     setYearStatus(YEAR_FAILED, true);
     for (const el of document.querySelectorAll(".year-body")) el.hidden = true;  // no half-drawn charts
+    hideHook();
   }
 }
