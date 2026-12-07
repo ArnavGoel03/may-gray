@@ -19,6 +19,22 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps chromium
+      # The runner's default sans is far wider than any phone's, so the phone label checks failed on
+      # overlaps no reader sees. Android's system font is Roboto: install it and make it the default.
+      - name: Use Roboto as the system font, as Android does
+        run: |
+          sudo apt-get install -y fonts-roboto
+          mkdir -p ~/.config/fontconfig
+          cat > ~/.config/fontconfig/fonts.conf <<'EOF'
+          <?xml version="1.0"?>
+          <!DOCTYPE fontconfig SYSTEM "fonts.dtd">
+          <fontconfig>
+            <alias binding="strong"><family>sans-serif</family><prefer><family>Roboto</family></prefer></alias>
+            <alias binding="strong"><family>system-ui</family><prefer><family>Roboto</family></prefer></alias>
+          </fontconfig>
+          EOF
+          fc-cache -f
+          fc-match system-ui
       - run: pnpm test
         env:
           MAY_GRAY_URL: https://arnavgoel03.github.io/may-gray/
