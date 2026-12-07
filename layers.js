@@ -65,7 +65,7 @@ function groundSentence() {
   const d = inland - coast;
   if (Number.isNaN(d)) return "";
   const gap = d === 0 ? "the inland and coastal ground were the same temperature"
-    : `the inland ground was ${Math.abs(d)} degrees F ${d > 0 ? "warmer" : "cooler"} than the coast's`;
+    : `the inland ground was ${Math.abs(d)} ${Math.abs(d) === 1 ? "degree" : "degrees"} F ${d > 0 ? "warmer" : "cooler"} than the coast's`;
   return `On clear scans that hour ${gap}.`;
 }
 

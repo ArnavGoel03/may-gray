@@ -323,7 +323,7 @@ try {
   const touching = await phone.$$eval("#map .place", (gs) => gs.filter((g) => {
     const d = g.querySelector(".dot").getBoundingClientRect();
     const t = document.querySelector(`#map .place-label[data-name="${g.dataset.name}"]`).getBoundingClientRect();
-    return t.left < d.right;
+    return t.left < d.right && t.right > d.left;  // a label may sit on either side of its dot
   }).map((g) => g.dataset.name));
   check("place labels clear their dots on a phone", touching.length === 0, touching.join(", "));
   const overlaps = await phone.$$eval("#map .place-label", (ts) => {
@@ -482,6 +482,8 @@ try {
   check("footer carries the full-year sentence", (await text("#source")).includes("Sections 2 to 6 use the same product for every day of 2023 to 2025, binned by Pacific local time."));
   // stepped ramp: ten legend steps, a tick at 50% in the middle of the bar, and a hatch for the cells left out
   check("legend has ten steps", (await yr.locator("#legend rect").count()) === 10);
+  const legendCut = await yr.$$eval(".scale", (svgs) => svgs.flatMap((s) => { const b = s.getBoundingClientRect(); return [...s.querySelectorAll("text")].filter((t) => { const r = t.getBoundingClientRect(); return r.width && (r.left < b.left - 0.5 || r.right > b.right + 0.5); }).map((t) => `${s.id}: ${t.textContent}`); }));
+  check("every scale label sits inside its legend", legendCut.length === 0, legendCut.join(", "));
   const legend = await yr.$$eval("#legend rect", (rs) => rs.map((r) => [+r.getAttribute("x"), +r.getAttribute("width")]));
   const mid = +(await yr.locator("#legend .tick.mid").getAttribute("x1"));
   check("legend has a tick at 50%", (await yr.locator("#legend .tick.mid").count()) === 1 && Math.abs(mid - (legend[0][0] + legend[9][0] + legend[9][1]) / 2) < 0.5, String(mid));
@@ -587,7 +589,7 @@ try {
   });
   check("nested rounded corners are concentric", nested.length === 0, nested.join("; "));
   const daysIn = (series, y) => range(0, YJ.daily.n - 1).filter((k) => dayDate(k).getUTCFullYear() === y && [4, 5].includes(dayDate(k).getUTCMonth()) && YJ.daily[series][k] !== YJ.noValue && YJ.daily[series][k] > 50).length;
-  const stripCaption = (series, name) => `In May and June, the ${name} was more than half cloudy on ${daysIn(series, 2023)} of ${windowLength(2023)} days in 2023, ${daysIn(series, 2024)} in 2024 and ${daysIn(series, 2025)} in 2025.`;
+  const stripCaption = (series, name) => `In May and June, the ${name} ${name.endsWith("s") ? "were" : "was"} more than half cloudy on ${daysIn(series, 2023)} of ${windowLength(2023)} days in 2023, ${daysIn(series, 2024)} in 2024 and ${daysIn(series, 2025)} in 2025.`;
   check("strip caption for the coast", (await text("#strip-caption")) === stripCaption("coast", "coast"), await text("#strip-caption"));
   await yr.locator("#strip").focus();
   check("focus reads the first day", (await text("#strip-caption")).endsWith(`1 January 2023: cloudy for ${YJ.daily.coast[0]}% of the day.`), await text("#strip-caption"));
@@ -683,7 +685,7 @@ try {
     const a = `In ${name}, at 8 AM the low deck covered the coast on ${lc}% of scans and the inland valleys on ${li}%.`;
     const d = gi - gc;
     const b = d === 0 ? "On clear scans that hour the inland and coastal ground were the same temperature."
-      : `On clear scans that hour the inland ground was ${Math.abs(d)} degrees F ${d > 0 ? "warmer" : "cooler"} than the coast's.`;
+      : `On clear scans that hour the inland ground was ${Math.abs(d)} ${Math.abs(d) === 1 ? "degree" : "degrees"} F ${d > 0 ? "warmer" : "cooler"} than the coast's.`;
     return { a, b };
   };
   // June is warmer inland, April the same, January and October cooler (the sign of the gap changes through the year)

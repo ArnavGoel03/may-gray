@@ -7,7 +7,10 @@
 // export reads too. The coastal ones feed the coastal average. Filled by init(); the other modules read them after that.
 export const PLACES = {};
 export let COASTAL, INLAND;
-const MAP_PLACES = ["Oceanside", "UC San Diego", "Downtown", "Escondido", "El Cajon", "Ramona", "Julian"];
+// Labels drawn to the left of their dot, over the ocean: to the right, Pacific Beach runs into El Cajon on a phone.
+const LABEL_LEFT = new Set(["Pacific Beach"]);
+const labelX = (dot) => (n) => (LABEL_LEFT.has(n) ? -1 : 1) * (dot + LABEL_GAP);
+const MAP_PLACES = ["Oceanside", "UC San Diego", "Pacific Beach", "Downtown", "Escondido", "El Cajon", "Ramona", "Julian"];
 const START_PLACE = "El Cajon";               // an inland valley, so the first chart already shows the gap to the coast
 const ALL = "all";
 export const CLEAR_AT = 50;      // a place counts as usually cleared once fewer than half of the days are cloudy at that hour
@@ -238,7 +241,8 @@ function buildMap(coast) {
   const placeAt = (n) => `translate(${px(PLACES[n][1])},${py(PLACES[n][0])})`;
   const labels = svg.append("g").selectAll("text").data(MAP_PLACES).join("text")
     .attr("class", "place-label").attr("data-name", (n) => n).attr("aria-hidden", "true")
-    .attr("transform", placeAt).attr("dy", "0.35em").attr("x", DOT_R + LABEL_GAP).text((n) => n)
+    .attr("transform", placeAt).attr("dy", "0.35em").attr("x", labelX(DOT_R))
+    .attr("text-anchor", (n) => (LABEL_LEFT.has(n) ? "end" : "start")).text((n) => n)
     .on("click", (event, n) => { event.stopPropagation(); pickPlace(n); });
   const places = svg.append("g").selectAll("g").data(MAP_PLACES).join("g")
     .attr("class", "place").attr("data-name", (n) => n).attr("tabindex", 0).attr("role", "button")
@@ -258,7 +262,7 @@ function buildMap(coast) {
     places.select(".hit").attr("r", Math.min(HIT_MAX, Math.max(HIT_R, HIT_CSS / scale)));
     const dot = Math.max(DOT_R, DOT_CSS / scale);
     places.select(".dot").attr("r", dot);
-    labels.attr("x", dot + LABEL_GAP);  // the label starts clear of the dot at any size
+    labels.attr("x", labelX(dot));  // the label starts clear of the dot at any size
   }).observe($("map"));
 
   let press = null;  // where and with what the current press started, to tell a tap from a drag
@@ -408,7 +412,7 @@ export function hideTip(owner = "map") {
 export function drawLegend(svg) {
   const { w, h, bar } = LEGEND;
   svg.attr("viewBox", `0 0 ${w} ${h}`);
-  const x = d3.scaleLinear([0, 100], [8, w - 14]);
+  const x = d3.scaleLinear([0, 100], [12, w - 20]);  // room for half of the centred "0%" and "100%" labels; 8 and 14 clipped their outer glyphs
   const edges = d3.range(0, 101, 100 / BINS);
   svg.append("text").attr("class", "title").attr("x", x(0)).attr("y", 10).text("Share of days cloudy");
   svg.append("g").selectAll("rect").data(edges.slice(0, -1)).join("rect")

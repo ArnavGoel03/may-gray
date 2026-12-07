@@ -5,7 +5,7 @@ import { meta, STORY, NO_READING } from "./year.js";
 
 export const SERIES = [
   { value: "coast", label: "Coast", name: "coast" },
-  { value: "inland", label: "Inland valleys", name: "inland valleys" },
+  { value: "inland", label: "Inland valleys", name: "inland valleys", plural: true },
   { value: "county", label: "Whole county", name: "whole county" },
 ];
 const DEFAULT_SERIES = "coast";
@@ -140,13 +140,13 @@ function show(pointer) {
   caption();
 }
 function caption() {
-  const name = SERIES.find((o) => o.value === series).name;
+  const { name, plural } = SERIES.find((o) => o.value === series);
   const counts = years.map(({ list }) => {
     const inBand = list.filter((day) => BAND.includes(monthOf(day.date)));
     return { n: inBand.length, over: inBand.filter((day) => value(day.k) > HALF).length };
   });
   const [a, b, c] = counts;
-  const main = `In ${BAND_LABEL}, the ${name} was more than half cloudy on ${a.over} of ${a.n} days in ${years[0].year}, ${b.over} in ${years[1].year} and ${c.over} in ${years[2].year}.`;
+  const main = `In ${BAND_LABEL}, the ${name} ${plural ? "were" : "was"} more than half cloudy on ${a.over} of ${a.n} days in ${years[0].year}, ${b.over} in ${years[1].year} and ${c.over} in ${years[2].year}.`;
   const day = hover ?? (cur === null ? null : days[cur]);
   setLive($("strip-caption"), !day);  // a day reading follows every key press and pointer move: it is not announced
   setText($("strip-caption"), day ? `${main} ${dayText(day)}.` : main);
