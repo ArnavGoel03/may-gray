@@ -419,3 +419,4 @@ html.bar-static .timebar { position: static; }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; }
 }
+.source-note { margin: 6px 0 0; font-size: 0.85rem; color: var(--ink-soft); text-wrap: pretty; }
