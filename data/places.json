@@ -1,17 +1,102 @@
 {
   "places": {
-    "Oceanside": [33.195, -117.379],
-    "Encinitas": [33.037, -117.292],
-    "UC San Diego": [32.880, -117.234],
-    "Pacific Beach": [32.797, -117.254],
-    "Downtown": [32.716, -117.161],
-    "Imperial Beach": [32.584, -117.113],
-    "Escondido": [33.119, -117.086],
-    "El Cajon": [32.795, -116.962],
-    "Ramona": [33.042, -116.868],
-    "Alpine": [32.835, -116.766],
-    "Julian": [33.079, -116.602]
+    "Oceanside": [
+      33.195,
+      -117.379
+    ],
+    "Encinitas": [
+      33.037,
+      -117.292
+    ],
+    "UC San Diego": [
+      32.88,
+      -117.234
+    ],
+    "Pacific Beach": [
+      32.797,
+      -117.254
+    ],
+    "Downtown": [
+      32.716,
+      -117.161
+    ],
+    "Imperial Beach": [
+      32.584,
+      -117.113
+    ],
+    "Escondido": [
+      33.119,
+      -117.086
+    ],
+    "El Cajon": [
+      32.795,
+      -116.962
+    ],
+    "Ramona": [
+      33.042,
+      -116.868
+    ],
+    "Alpine": [
+      32.835,
+      -116.766
+    ],
+    "Julian": [
+      33.079,
+      -116.602
+    ]
   },
-  "coastal": ["Oceanside", "Encinitas", "UC San Diego", "Pacific Beach", "Imperial Beach"],
-  "inland": ["Escondido", "El Cajon", "Ramona"]
+  "coastal": [
+    "Oceanside",
+    "Encinitas",
+    "UC San Diego",
+    "Pacific Beach",
+    "Imperial Beach"
+  ],
+  "inland": [
+    "Escondido",
+    "El Cajon",
+    "Ramona"
+  ],
+  "landmarks": {
+    "La Jolla Cove": [
+      32.851,
+      -117.272
+    ],
+    "Torrey Pines": [
+      32.921,
+      -117.253
+    ],
+    "Del Mar": [
+      32.955,
+      -117.264
+    ],
+    "Mount Soledad": [
+      32.84,
+      -117.252
+    ],
+    "Mission Beach": [
+      32.776,
+      -117.252
+    ],
+    "Ocean Beach": [
+      32.752,
+      -117.252
+    ],
+    "Balboa Park": [
+      32.731,
+      -117.145
+    ],
+    "Coronado": [
+      32.678,
+      -117.172
+    ],
+    "Point Loma": [
+      32.673,
+      -117.239
+    ],
+    "Cowles Mountain": [
+      32.813,
+      -117.031
+    ]
+  }
 }

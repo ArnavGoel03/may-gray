@@ -72,7 +72,9 @@ async function init() {
     d3.json("data/places.json"),
     d3.json("data/coast.json").catch((err) => { console.warn("coastline not loaded", err); return null; }),
   ]);
-  Object.assign(PLACES, places.places);
+  // Landmarks (coordinates from Wikipedia) join the planner's place list but are not drawn on the map and are not in
+  // the coastal or inland averages, so every number the story quotes is unchanged by them.
+  Object.assign(PLACES, places.places, places.landmarks);
   COASTAL = places.coastal;
   INLAND = places.inland;
   data = cloud;

@@ -20,6 +20,7 @@ const SUBPATH = "/may-gray/";         // GitHub Pages serves the site under this
 const YB = new Uint8Array(await readFile(join(ROOT, "data", "year.bin")));
 const YJ = JSON.parse(await readFile(join(ROOT, "data", "year.json"), "utf8"));
 const PL = JSON.parse(await readFile(join(ROOT, "data", "places.json"), "utf8"));
+Object.assign(PL.places, PL.landmarks);  // the page treats landmarks as places everywhere except the map labels and the averages
 // Cloud top height and ground temperature planes, read here with code of its own: plane after plane, laid out like year.bin.
 const LB = new Uint8Array(await readFile(join(ROOT, "data", "layers.bin")));
 const LJ = JSON.parse(await readFile(join(ROOT, "data", "layers.json"), "utf8"));
