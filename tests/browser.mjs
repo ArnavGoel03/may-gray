@@ -991,7 +991,7 @@ try {
   const clearRaw = (n, m, h) => 100 - rnd(boxRaw(n, m, h));
   const bestOf = (m, names, last) => { let b = null; for (const h of YJ.hours.filter((h) => h <= last)) for (const n of names) { const c = clearRaw(n, m, h); if (!Number.isNaN(c) && (!b || c > b.c)) b = { n, h, c }; } return b; };
   const bestLine = (m) => { const a = bestOf(m, PL.coastal, 11), e = bestOf(m, Object.keys(PL.places), 9);
-    return `In ${MONTH_NAMES[m - 1]}, the best beach morning: ${a.n} at ${HOUR_NAMES[a.h]}, ${rnd(a.c / 10)} in 10. For sun by 9 AM: ${e.n} at ${HOUR_NAMES[e.h]}, ${rnd(e.c / 10)} in 10.`; };
+    return `In ${MONTH_NAMES[m - 1]}, the best beach morning: ${a.n} at ${HOUR_NAMES[a.h]}, ${rnd(a.c / 10)} in 10 days clear. For sun by 9 AM: ${e.n} at ${HOUR_NAMES[e.h]}, ${rnd(e.c / 10)} in 10 days clear.`; };
   const sh = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   sh.on("pageerror", (e) => errors.push(`share page: ${e}`));
   sh.on("console", (m) => { if (m.type() === "error") errors.push(`share page: ${m.text()}`); });
@@ -1052,7 +1052,7 @@ try {
   const homeClear = clearRaw(home.n, home.m, home.h), nearGain = rnd(near[0].c / 10) - rnd(homeClear / 10), nearText = await sh.locator("#flex-list li").first().textContent();
   check("within 10 km ranks the map cells around the place", (await sh.locator(".flex-toggles button", { hasText: "Place" }).getAttribute("aria-pressed")) === "true"
     && nearText.endsWith(`, ${MONTH_NAMES[near[0].m - 1]}, ${HOUR_NAMES[near[0].h]}: ${rnd(near[0].c / 10)} of 10 days clear${nearGain > 0 ? ` (+${nearGain} vs your plan)` : " (about the same as your plan)"}`)
-    && (rnd(near[0].d) === 0 ? nearText.startsWith(`${home.n},`) : nearText.startsWith(`${rnd(near[0].d)} km `)), `${nearText} want ${JSON.stringify(near[0])}`);
+    && (rnd(near[0].d) === 0 ? nearText.startsWith(`${home.n},`) : nearText.startsWith(`${near[0].d.toFixed(1)} km `)), `${nearText} want ${JSON.stringify(near[0])}`);
   await sh.locator("#flex-list li button").first().click();
   const pickedCell = near[0].i !== hi || near[0].j !== hj;
   check("a cell row picks that cell", (await sh.locator("#plan-place").inputValue()) === (pickedCell ? "Picked cell" : home.n)
@@ -1075,7 +1075,7 @@ try {
   await sh.locator(".pref-toggles button", { hasText: "Gray" }).click();
   const grayOf = (m, names, last) => { let b = null; for (const h of YJ.hours.filter((h) => h <= last)) for (const n of names) { const c = clearRaw(n, m, h); if (!Number.isNaN(c) && (!b || c < b.c)) b = { n, h, c }; } return b; };
   const grayLine = (m) => { const a = grayOf(m, PL.coastal, 11), e = grayOf(m, Object.keys(PL.places), 9);
-    return `In ${MONTH_NAMES[m - 1]}, the grayest beach morning: ${a.n} at ${HOUR_NAMES[a.h]}, ${10 - rnd(a.c / 10)} in 10. For gray by 9 AM: ${e.n} at ${HOUR_NAMES[e.h]}, ${10 - rnd(e.c / 10)} in 10.`; };
+    return `In ${MONTH_NAMES[m - 1]}, the grayest beach morning: ${a.n} at ${HOUR_NAMES[a.h]}, ${10 - rnd(a.c / 10)} in 10 days gray. For gray by 9 AM: ${e.n} at ${HOUR_NAMES[e.h]}, ${10 - rnd(e.c / 10)} in 10 days gray.`; };
   check("Gray is pressed and the best plan line for June is the grayest", (await sh.locator(".pref-toggles button", { hasText: "Gray" }).getAttribute("aria-pressed")) === "true"
     && (await sh.locator(".pref-toggles button", { hasText: "Sun" }).getAttribute("aria-pressed")) === "false"
     && (await sh.locator("#plan-best").textContent()) === grayLine(6), await sh.locator("#plan-best").textContent());

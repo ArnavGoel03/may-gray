@@ -151,8 +151,8 @@ function bestPlan(month) {
     return btn;
   };
   const parts = [];
-  if (beach) parts.push(`In ${monthName(month)}, the ${pref.gray ? "grayest" : "best"} beach morning: `, go(beach), `, ${odds(beach)} in ${OF_TEN}.`);
-  if (early) parts.push(`${beach ? " " : ""}For ${pref.gray ? "gray" : "sun"} by ${hourLabel(SUN_BY)}: `, go(early), `, ${odds(early)} in ${OF_TEN}.`);
+  if (beach) parts.push(`In ${monthName(month)}, the ${pref.gray ? "grayest" : "best"} beach morning: `, go(beach), `, ${odds(beach)} in ${OF_TEN} days ${pref.gray ? "gray" : "clear"}.`);
+  if (early) parts.push(`${beach ? " " : ""}For ${pref.gray ? "gray" : "sun"} by ${hourLabel(SUN_BY)}: `, go(early), `, ${odds(early)} in ${OF_TEN} days ${pref.gray ? "gray" : "clear"}.`);
   // Rebuilt only when the sentence changes, so a keyboard user's focus on one of its buttons survives other updates.
   const key = JSON.stringify([month, pref.gray, beach, early]);
   if (el.dataset.key === key) return;
@@ -205,7 +205,7 @@ function grayUntil(month, here, place) {
     if (Number.isNaN(c) || grayDays(c) < CLEAR_BY_DAYS) break;
     last = h;
   }
-  setText($("plan-by-when"), last === null ? "" : `In ${monthName(month)}, ${place} stays gray on ${CLEAR_BY_DAYS} or more of ${OF_TEN} days through ${hourLabel(last)}.`);
+  setText($("plan-by-when"), last === null ? `In ${monthName(month)}, ${place} is gray on fewer than ${CLEAR_BY_DAYS} of ${OF_TEN} days at ${hourLabel(meta.hours[0])}.` : `In ${monthName(month)}, ${place} stays gray on ${CLEAR_BY_DAYS} or more of ${OF_TEN} days through ${hourLabel(last)}.`);
 }
 
 /** Every unmasked map cell whose center is within km of the pick (a named place's own point, else its cell's center),
@@ -219,7 +219,7 @@ function cellsWithin(pick, km) {
       if (d > km || data.maskedSet.has(i * data.nlon + j)) continue;
       const near = Math.round(d) === 0;
       const dir = COMPASS[Math.round(((Math.atan2(dx, dy) * 180) / Math.PI + 360) / 45) % COMPASS.length];
-      out.push({ name: null, cell: { i, j }, label: near ? placeName() : `${Math.round(d)} km ${dir} of ${placeName()}`, order: i * data.nlon + j });
+      out.push({ name: null, cell: { i, j }, label: near ? placeName() : `${d.toFixed(1)} km ${dir} of ${placeName()}`, order: i * data.nlon + j });
     }
   }
   return out;
