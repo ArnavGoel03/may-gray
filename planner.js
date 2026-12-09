@@ -12,6 +12,11 @@ export const MORNING_LAST = 11;  // "a morning at the beach" is 8 to 11 AM
 export const SUN_BY = 9;         // "sun by 9 AM": the earliest plan most people would make
 // "Clear by when": the first hour clear on at least this many of 10 days, better than even odds and so worth planning around.
 export const CLEAR_BY_DAYS = 6;
+// "Prefer": some readers want the gray (photographers, runners). Gray flips the search in the flexible list, the best plan line
+// and "clear by when" to rank by cloud instead of sun; everything else on the planner is the same in both modes.
+const pref = { gray: false };
+const sign = () => (pref.gray ? -1 : 1);  // multiplies a clear share so that "more is better" for the preferred sky
+const grayDays = (clear) => OF_TEN - daysOfTen(clear);  // the marks' gray count, so clear and gray days always add up to ten
 const SPLIT_INTRO = "It is not a forecast. The ten marks split cloudy days into the low marine layer and higher cloud.";  // replaces the intro's last sentence when the layers loaded
 
 export function buildPlanner() {
@@ -19,6 +24,13 @@ export function buildPlanner() {
   fillSelect("plan-hour", meta.hours.map((h) => ({ value: h, text: hourLabel(h) })), plan.hour, (v) => setPlan({ hour: +v }));
   for (const id of ["plan-place", "season-place"]) {
     $(id).addEventListener("change", (e) => { if (e.target.value !== PICKED) pickPlace(e.target.value); });
+  }
+  for (const btn of document.querySelectorAll(".pref-toggles button")) {
+    btn.addEventListener("click", () => {
+      pref.gray = btn.dataset.pref === "gray";
+      for (const b of document.querySelectorAll(".pref-toggles button")) b.setAttribute("aria-pressed", b.dataset.pref === (pref.gray ? "gray" : "sun"));
+      update();
+    });
   }
   for (const btn of document.querySelectorAll(".flex-toggles button")) {
     btn.addEventListener("click", () => {
@@ -109,13 +121,14 @@ function update() {
   caption("plan-by-month-caption", monthRows, (b) => `Best month for ${place} at ${hourLabel(hour)}: ${monthName(b.key)}, ${pct(b.clear)}.`);
 }
 
-/** The clearest (place, hour) of the given places up to the last hour, earliest hour first on a tie, or null with no reading. */
-export function clearest(month, names, lastHour) {
+/** The clearest (place, hour) of the given places up to the last hour, earliest hour first on a tie, or null with no reading.
+ *  With dir -1 it is the grayest instead. */
+export function clearest(month, names, lastHour, dir = 1) {
   let best = null;
   for (const h of meta.hours.filter((h) => h <= lastHour)) {
     for (const n of names) {
       const c = clearAt(month, h, at(n));
-      if (!Number.isNaN(c) && (!best || c > best.clear)) best = { name: n, hour: h, clear: c };
+      if (!Number.isNaN(c) && (!best || dir * c > dir * best.clear)) best = { name: n, hour: h, clear: c };
     }
   }
   return best;
@@ -124,7 +137,8 @@ export function clearest(month, names, lastHour) {
  *  button that opens it in the planner. Hidden when neither half has a reading. The sentence depends only on the month
  *  (not the pick or the planner hour), which is what its cache key below relies on. */
 function bestPlan(month) {
-  const beach = clearest(month, COASTAL, MORNING_LAST), early = clearest(month, Object.keys(PLACES), SUN_BY);
+  const dir = sign(), beach = clearest(month, COASTAL, MORNING_LAST, dir), early = clearest(month, Object.keys(PLACES), SUN_BY, dir);
+  const odds = (b) => (pref.gray ? grayDays(b.clear) : daysOfTen(b.clear));
   const el = $("plan-best");
   el.hidden = !beach && !early;
   if (el.hidden) return;
@@ -137,10 +151,10 @@ function bestPlan(month) {
     return btn;
   };
   const parts = [];
-  if (beach) parts.push(`In ${monthName(month)}, the best beach morning: `, go(beach), `, ${daysOfTen(beach.clear)} in ${OF_TEN}.`);
-  if (early) parts.push(`${beach ? " " : ""}For sun by ${hourLabel(SUN_BY)}: `, go(early), `, ${daysOfTen(early.clear)} in ${OF_TEN}.`);
+  if (beach) parts.push(`In ${monthName(month)}, the ${pref.gray ? "grayest" : "best"} beach morning: `, go(beach), `, ${odds(beach)} in ${OF_TEN}.`);
+  if (early) parts.push(`${beach ? " " : ""}For ${pref.gray ? "gray" : "sun"} by ${hourLabel(SUN_BY)}: `, go(early), `, ${odds(early)} in ${OF_TEN}.`);
   // Rebuilt only when the sentence changes, so a keyboard user's focus on one of its buttons survives other updates.
-  const key = JSON.stringify([month, beach, early]);
+  const key = JSON.stringify([month, pref.gray, beach, early]);
   if (el.dataset.key === key) return;
   el.dataset.key = key;
   el.replaceChildren(...parts);
@@ -153,9 +167,10 @@ const KM_PER_DEG = 111.2;  // km per degree of latitude (and of longitude at the
 const COMPASS = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
 const FLEX_TOP = 3;  // how many alternatives to list
 
-/** Every plan that changes only what is flexible, with a reading, clearest first; on a tie the earlier hour, then the
- *  earlier month, then the place order. The plan itself is left out. A map cell with Place fixed is ranked as that cell. */
-export function alternatives(month, hour, pick, on) {
+/** Every plan that changes only what is flexible, with a reading, clearest first (grayest first with dir -1); on a tie the
+ *  earlier hour, then the earlier month, then the place order. The plan itself is left out. A map cell with Place fixed is
+ *  ranked as that cell. */
+export function alternatives(month, hour, pick, on, dir = 1) {
   const names = Object.keys(PLACES);
   const places = !on.place ? [{ name: pick.name, cell: pick }] : on.within > 0 ? cellsWithin(pick, on.within) : names.map((n) => ({ name: n, cell: at(n) }));
   const out = [];
@@ -168,16 +183,29 @@ export function alternatives(month, hour, pick, on) {
       }
     }
   }
-  return out.sort((a, b) => b.clear - a.clear || a.hour - b.hour || a.month - b.month || a.order - b.order);
+  return out.sort((a, b) => dir * (b.clear - a.clear) || a.hour - b.hour || a.month - b.month || a.order - b.order);
 }
 
 /** "In June, Ramona is clear on 6 or more of 10 days from 9 AM.", or the best hour and its odds when no hour reaches it. */
 function clearBy(month, here, place) {
+  if (pref.gray) return grayUntil(month, here, place);
   const rows = meta.hours.map((h) => ({ h, k: daysOfTen(clearAt(month, h, here)), clear: clearAt(month, h, here) })).filter((r) => !Number.isNaN(r.clear));
   const first = rows.find((r) => r.k >= CLEAR_BY_DAYS);
   const best = rows.reduce((b, r) => (!b || r.clear > b.clear ? r : b), null);  // earliest hour on a tie
   setText($("plan-by-when"), first ? `In ${monthName(month)}, ${place} is clear on ${CLEAR_BY_DAYS} or more of ${OF_TEN} days from ${hourLabel(first.h)}.`
     : best ? `In ${monthName(month)}, ${place} is never clear on ${CLEAR_BY_DAYS} of ${OF_TEN} days; its best hour is ${hourLabel(best.h)}, about ${best.k} of ${OF_TEN}.` : "");
+}
+
+/** Gray mode's "clear by when": "In June, El Cajon stays gray on 6 or more of 10 days until 11 AM.", the last hour of the
+ *  unbroken run of such hours from the first hour of the day; empty when the first hour is not that gray or has no reading. */
+function grayUntil(month, here, place) {
+  let last = null;
+  for (const h of meta.hours) {
+    const c = clearAt(month, h, here);
+    if (Number.isNaN(c) || grayDays(c) < CLEAR_BY_DAYS) break;
+    last = h;
+  }
+  setText($("plan-by-when"), last === null ? "" : `In ${monthName(month)}, ${place} stays gray on ${CLEAR_BY_DAYS} or more of ${OF_TEN} days until ${hourLabel(last)}.`);
 }
 
 /** Every unmasked map cell whose center is within km of the pick (a named place's own point, else its cell's center),
@@ -202,24 +230,24 @@ function flexible() {
   const { month, hour } = plan, here = state.pick, now = clearAt(month, hour, here);
   const list = $("flex-list"), note = $("flex-note");
   const any = flex.place || flex.hour || flex.month;
-  const top = any ? alternatives(month, hour, here, flex).slice(0, FLEX_TOP) : [];
-  const best = !Number.isNaN(now) && top.length > 0 && top[0].clear <= now;
+  const dir = sign(), top = any ? alternatives(month, hour, here, flex, dir).slice(0, FLEX_TOP) : [];
+  const best = !Number.isNaN(now) && top.length > 0 && dir * top[0].clear <= dir * now;
   // Rebuilt only when the list changes, so a keyboard user's focus on one of its buttons survives other updates.
-  const key = JSON.stringify([month, hour, placeName(), here.i, here.j, flex, best ? null : top.map((t) => [t.name, t.cell.i, t.cell.j, t.month, t.hour, t.clear])]);
+  const key = JSON.stringify([month, hour, placeName(), here.i, here.j, flex, pref.gray, best ? null : top.map((t) => [t.name, t.cell.i, t.cell.j, t.month, t.hour, t.clear])]);
   if (list.dataset.key === key) return;
   list.dataset.key = key;
   note.hidden = any && top.length > 0 && !best;
-  setText(note, !any ? "Turn on Place, Hour or Month to see other plans." : best ? "Your plan is already the clearest of these." : "No other plan here has a reading.");
+  setText(note, !any ? "Turn on Place, Hour or Month to see other plans." : best ? `Your plan is already the ${pref.gray ? "grayest" : "clearest"} of these.` : "No other plan here has a reading.");
   list.hidden = !note.hidden;
   list.replaceChildren(...(note.hidden ? top : []).map((t) => {
     const li = document.createElement("li"), btn = document.createElement("button"), what = document.createElement("span");
-    const k = daysOfTen(t.clear), gain = Number.isNaN(now) ? null : k - daysOfTen(now);
+    const days = pref.gray ? grayDays : daysOfTen, k = days(t.clear), gain = Number.isNaN(now) ? null : k - days(now);
     btn.type = "button";
     btn.className = "plan-go flex-go";
     what.className = "what";
     what.textContent = `${t.name ?? t.label ?? PICKED}, ${monthName(t.month)}, ${hourLabel(t.hour)}`;
     const vs = gain === null ? "" : gain > 0 ? ` (+${gain} vs your plan)` : " (about the same as your plan)";
-    btn.append(what, `: ${k} of ${OF_TEN} days clear${vs}`);
+    btn.append(what, `: ${k} of ${OF_TEN} days ${pref.gray ? "gray" : "clear"}${vs}`);
     btn.addEventListener("click", () => {
       if (t.name && t.name !== state.pick.name) pickPlace(t.name);
       else if (!t.name && (t.cell.i !== state.pick.i || t.cell.j !== state.pick.j)) pickCell(t.cell.i, t.cell.j);
