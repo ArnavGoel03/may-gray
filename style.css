@@ -285,6 +285,21 @@ select {
 .plan-best { margin: 0 0 var(--gap); font-size: 1.1rem; text-wrap: pretty; }
 .plan-go { font: inherit; font-weight: 600; color: var(--accent-text); background: none; border: 0; padding: 0; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .plan-go:hover { color: var(--ink); }
+.plan-flex { margin: 0 0 var(--gap); }
+.flex-toggles { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; color: var(--ink-soft); }
+.flex-toggles button {
+  padding: 3px 12px; font: inherit; font-size: 0.95rem; cursor: pointer; color: var(--ink-soft); background: var(--panel);
+  border: 1px solid var(--rule); border-radius: var(--r-pill); transition: background 0.15s var(--ease), color 0.15s var(--ease);
+}
+.flex-toggles button:hover { color: var(--ink); }
+.flex-toggles button[aria-pressed="true"] { color: var(--panel); background: var(--ink); border-color: var(--ink); }
+.flex-list { margin: 0; padding: 0 0 0 1.4em; }
+.flex-list li { margin: 4px 0; color: var(--ink-soft); }
+.flex-list li::marker { color: var(--muted); }
+.flex-go { font-weight: 400; color: var(--ink-soft); text-decoration: none; text-align: left; }
+.flex-go .what { font-weight: 600; color: var(--accent-text); text-decoration: underline; text-underline-offset: 3px; }
+.flex-go:hover .what { color: var(--ink); }
+.flex-note { margin: 0; color: var(--ink-soft); }
 .marks i { display: inline-block; width: 18px; height: 18px; margin-right: 6px; border: 2px solid var(--coast); border-radius: var(--r-pill); }
 .marks i.on { background: var(--coast); }
 /* with the layers loaded the marks are ramp steps: clear lightest, low gray darkest, other cloud between */

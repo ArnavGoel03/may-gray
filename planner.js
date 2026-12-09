@@ -1,6 +1,6 @@
 // Section 5: pick a place, a month and an hour, and see how often the sky was clear (100 minus the share cloudy).
 /* global d3 */
-import { $, hourLabel, pct, state, PLACES, COASTAL, PICKED, at, pickPlace, onPick, setText } from "./app.js";
+import { $, hourLabel, pct, state, data, PLACES, COASTAL, PICKED, at, pickPlace, pickCell, onPick, setText } from "./app.js";
 import { meta, hasLayers, lowShare, groundF, cloudy, clearOf, monthName, monthShort, plan, setPlan, onPlan, argBest, placeName, daysOfTen, splitDays, OF_TEN, NO_READING } from "./year.js";
 
 // Each small chart is one row per option: a label, then the bar or dot, then its value and, for the best row, "Best: ...".
@@ -10,6 +10,8 @@ const LABEL_W = { hour: 54, month: 46, place: 114 };  // widths of the row label
 // The best plan line: the clearest beach and hour before noon, and the clearest place by an early hour, for the month shown.
 export const MORNING_LAST = 11;  // "a morning at the beach" is 8 to 11 AM
 export const SUN_BY = 9;         // "sun by 9 AM": the earliest plan most people would make
+// "Clear by when": the first hour clear on at least this many of 10 days, better than even odds and so worth planning around.
+export const CLEAR_BY_DAYS = 6;
 const SPLIT_INTRO = "It is not a forecast. The ten marks split cloudy days into the low marine layer and higher cloud.";  // replaces the intro's last sentence when the layers loaded
 
 export function buildPlanner() {
@@ -18,6 +20,22 @@ export function buildPlanner() {
   for (const id of ["plan-place", "season-place"]) {
     $(id).addEventListener("change", (e) => { if (e.target.value !== PICKED) pickPlace(e.target.value); });
   }
+  for (const btn of document.querySelectorAll(".flex-toggles button")) {
+    btn.addEventListener("click", () => {
+      flex[btn.dataset.flex] = !flex[btn.dataset.flex];
+      btn.setAttribute("aria-pressed", flex[btn.dataset.flex]);
+      flexible();
+    });
+  }
+  // A radius searches the map cells around the pick, so it needs the place to be flexible: turn Place on with it.
+  $("flex-within").addEventListener("change", (e) => {
+    flex.within = +e.target.value;
+    if (flex.within > 0 && !flex.place) {
+      flex.place = true;
+      document.querySelector('.flex-toggles button[data-flex="place"]').setAttribute("aria-pressed", true);
+    }
+    flexible();
+  });
   onPlan(update);
   onPick(update);
   update();
@@ -73,6 +91,8 @@ function update() {
   }
 
   bestPlan(month);
+  flexible();
+  clearBy(month, here, place);
 
   // By hour
   const hourRows = meta.hours.map((h) => ({ key: h, label: hourLabel(h), clear: clearAt(month, h, here), on: h === hour, set: () => setPlan({ hour: h }) }));
@@ -124,6 +144,90 @@ function bestPlan(month) {
   if (el.dataset.key === key) return;
   el.dataset.key = key;
   el.replaceChildren(...parts);
+}
+
+// "I'm flexible": what the reader may change; the rest of the plan is held fixed. Matches the toggles' aria-pressed in index.html.
+// within is a radius in km (0 is off): with it, Place searches every map cell that close to the pick instead of the named places.
+const flex = { place: true, hour: true, month: false, within: 0 };
+const KM_PER_DEG = 111.2;  // km per degree of latitude (and of longitude at the equator), close enough at this scale
+const COMPASS = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
+const FLEX_TOP = 3;  // how many alternatives to list
+
+/** Every plan that changes only what is flexible, with a reading, clearest first; on a tie the earlier hour, then the
+ *  earlier month, then the place order. The plan itself is left out. A map cell with Place fixed is ranked as that cell. */
+export function alternatives(month, hour, pick, on) {
+  const names = Object.keys(PLACES);
+  const places = !on.place ? [{ name: pick.name, cell: pick }] : on.within > 0 ? cellsWithin(pick, on.within) : names.map((n) => ({ name: n, cell: at(n) }));
+  const out = [];
+  for (const m of on.month ? meta.months : [month]) {
+    for (const h of on.hour ? meta.hours : [hour]) {
+      for (const p of places) {
+        if (m === month && h === hour && (p.name ? p.name === pick.name : p.cell.i === pick.i && p.cell.j === pick.j)) continue;
+        const c = clearAt(m, h, p.cell);
+        if (!Number.isNaN(c)) out.push({ ...p, month: m, hour: h, clear: c, order: p.name ? names.indexOf(p.name) : p.order ?? 0 });
+      }
+    }
+  }
+  return out.sort((a, b) => b.clear - a.clear || a.hour - b.hour || a.month - b.month || a.order - b.order);
+}
+
+/** "In June, Ramona is clear on 6 or more of 10 days from 9 AM.", or the best hour and its odds when no hour reaches it. */
+function clearBy(month, here, place) {
+  const rows = meta.hours.map((h) => ({ h, k: daysOfTen(clearAt(month, h, here)), clear: clearAt(month, h, here) })).filter((r) => !Number.isNaN(r.clear));
+  const first = rows.find((r) => r.k >= CLEAR_BY_DAYS);
+  const best = rows.reduce((b, r) => (!b || r.clear > b.clear ? r : b), null);  // earliest hour on a tie
+  setText($("plan-by-when"), first ? `In ${monthName(month)}, ${place} is clear on ${CLEAR_BY_DAYS} or more of ${OF_TEN} days from ${hourLabel(first.h)}.`
+    : best ? `In ${monthName(month)}, ${place} is never clear on ${CLEAR_BY_DAYS} of ${OF_TEN} days; its best hour is ${hourLabel(best.h)}, about ${best.k} of ${OF_TEN}.` : "");
+}
+
+/** Every unmasked map cell whose center is within km of the pick (a named place's own point, else its cell's center),
+ *  each labelled by its distance and direction from the pick, as "4 km NE of Ramona". Distance is equirectangular. */
+function cellsWithin(pick, km) {
+  const lat = pick.name ? PLACES[pick.name][0] : data.lat0 + pick.i * data.step, lon = pick.name ? PLACES[pick.name][1] : data.lon0 + pick.j * data.step;
+  const kx = KM_PER_DEG * Math.cos((lat * Math.PI) / 180), ky = KM_PER_DEG, out = [];
+  for (let i = 0; i < data.nlat; i++) {
+    for (let j = 0; j < data.nlon; j++) {
+      const dx = (data.lon0 + j * data.step - lon) * kx, dy = (data.lat0 + i * data.step - lat) * ky, d = Math.hypot(dx, dy);
+      if (d > km || data.maskedSet.has(i * data.nlon + j)) continue;
+      const near = Math.round(d) === 0;
+      const dir = COMPASS[Math.round(((Math.atan2(dx, dy) * 180) / Math.PI + 360) / 45) % COMPASS.length];
+      out.push({ name: null, cell: { i, j }, label: near ? placeName() : `${Math.round(d)} km ${dir} of ${placeName()}`, order: i * data.nlon + j });
+    }
+  }
+  return out;
+}
+
+/** The flexible list: up to three alternatives, each a button that opens it, with its gain over the plan in days of ten. */
+function flexible() {
+  const { month, hour } = plan, here = state.pick, now = clearAt(month, hour, here);
+  const list = $("flex-list"), note = $("flex-note");
+  const any = flex.place || flex.hour || flex.month;
+  const top = any ? alternatives(month, hour, here, flex).slice(0, FLEX_TOP) : [];
+  const best = !Number.isNaN(now) && top.length > 0 && top[0].clear <= now;
+  // Rebuilt only when the list changes, so a keyboard user's focus on one of its buttons survives other updates.
+  const key = JSON.stringify([month, hour, placeName(), here.i, here.j, flex, best ? null : top.map((t) => [t.name, t.cell.i, t.cell.j, t.month, t.hour, t.clear])]);
+  if (list.dataset.key === key) return;
+  list.dataset.key = key;
+  note.hidden = any && top.length > 0 && !best;
+  setText(note, !any ? "Turn on Place, Hour or Month to see other plans." : best ? "Your plan is already the clearest of these." : "No other plan here has a reading.");
+  list.hidden = !note.hidden;
+  list.replaceChildren(...(note.hidden ? top : []).map((t) => {
+    const li = document.createElement("li"), btn = document.createElement("button"), what = document.createElement("span");
+    const k = daysOfTen(t.clear), gain = Number.isNaN(now) ? null : k - daysOfTen(now);
+    btn.type = "button";
+    btn.className = "plan-go flex-go";
+    what.className = "what";
+    what.textContent = `${t.name ?? t.label ?? PICKED}, ${monthName(t.month)}, ${hourLabel(t.hour)}`;
+    const vs = gain === null ? "" : gain > 0 ? ` (+${gain} vs your plan)` : " (about the same as your plan)";
+    btn.append(what, `: ${k} of ${OF_TEN} days clear${vs}`);
+    btn.addEventListener("click", () => {
+      if (t.name && t.name !== state.pick.name) pickPlace(t.name);
+      else if (!t.name && (t.cell.i !== state.pick.i || t.cell.j !== state.pick.j)) pickCell(t.cell.i, t.cell.j);
+      setPlan({ month: t.month, hour: t.hour });
+    });
+    li.append(btn);
+    return li;
+  }));
 }
 
 function caption(id, rows, text) {

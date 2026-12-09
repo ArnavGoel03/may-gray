@@ -192,9 +192,18 @@
           <p class="plan-head" id="plan-head" aria-live="polite"></p>
           <div class="marks" id="plan-marks" aria-hidden="true"></div>
           <p class="plan-detail" id="plan-detail"></p>
+          <p class="plan-detail" id="plan-by-when"></p>  <!-- filled by planner.js: the first hour this place is usually clear in the month shown -->
           <p class="plan-detail" id="plan-layers" hidden></p>  <!-- these two lines are filled by planner.js only when the layers have loaded -->
           <p class="plan-detail" id="plan-ground" hidden></p>
         </figure>
+        <div class="plan-flex">  <!-- filled by planner.js: the three clearest plans that change only what the reader is flexible on -->
+          <div class="flex-toggles" role="group" aria-labelledby="flex-label"><span id="flex-label">Flexible on:</span>
+            <button type="button" data-flex="place" aria-pressed="true">Place</button><button type="button" data-flex="hour" aria-pressed="true">Hour</button><button type="button" data-flex="month" aria-pressed="false">Month</button>
+            <label for="flex-within">Within</label><select id="flex-within"><option value="0" selected>Off</option><option value="5">5 km</option><option value="10">10 km</option><option value="25">25 km</option></select>
+          </div>
+          <ol class="flex-list" id="flex-list" aria-live="polite"></ol>
+          <p class="flex-note" id="flex-note" hidden></p>
+        </div>
         <p class="plan-best" id="plan-best" aria-live="polite" hidden></p>  <!-- filled by planner.js: the clearest beach morning and the clearest early sun for the month shown -->
         <div class="plan-charts">
           <figure><h3>By hour</h3><svg id="plan-by-hour" class="rows" role="group" aria-label="Share of days clear by hour of day. Each row is a button that sets the hour."></svg><figcaption id="plan-by-hour-caption"></figcaption></figure>

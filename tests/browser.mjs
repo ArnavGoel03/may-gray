@@ -950,6 +950,11 @@ try {
   await sh.waitForSelector("#plan-best:not([hidden])", { timeout: 15000 });
   check("the best plan line for June", (await sh.locator("#plan-best").textContent()) === bestLine(6), await sh.locator("#plan-best").textContent());
   check("the page address is untouched until the reader changes something", new URL(sh.url()).search === "");
+  // "Clear by when" for the opening plan (El Cajon in June), computed here: the first hour clear on 6 or more of 10 days
+  const ecJune = YJ.hours.map((h) => ({ h, c: clearRaw("El Cajon", 6, h) })).filter((r) => !Number.isNaN(r.c)), ecFirst = ecJune.find((r) => rnd(r.c / 10) >= 6);
+  const ecBest = ecJune.reduce((b, r) => (!b || r.c > b.c ? r : b), null);
+  check("clear by when", (await sh.locator("#plan-by-when").textContent()) === (ecFirst ? `In June, El Cajon is clear on 6 or more of 10 days from ${HOUR_NAMES[ecFirst.h]}.`
+    : `In June, El Cajon is never clear on 6 of 10 days; its best hour is ${HOUR_NAMES[ecBest.h]}, about ${rnd(ecBest.c / 10)} of 10.`), await sh.locator("#plan-by-when").textContent());
   await sh.selectOption("#plan-month", "10");
   check("the best plan line follows the month", (await sh.locator("#plan-best").textContent()) === bestLine(10), await sh.locator("#plan-best").textContent());
   const beach10 = bestOf(10, PL.coastal, 11);
@@ -958,6 +963,51 @@ try {
   check("a best plan button opens it in the planner and the map", (await sh.locator("#plan-head").textContent()).startsWith(`${beach10.n}, October, ${HOUR_NAMES[beach10.h]}:`)
     && (await sh.locator("#line-title").textContent()) === `${beach10.n} against the coast`, await sh.locator("#plan-head").textContent());
   check("the address holds the plan", q.get("place") === beach10.n && q.get("month") === "10" && q.get("hour") === String(beach10.h), sh.url());
+  // The flexible list, ranked here with code of its own: every place and hour in October, the plan itself left out
+  const flexTop = (fixMonth, fixHour, fixPlace, on) => {
+    const names = Object.keys(PL.places), out = [];
+    for (const m of on.month ? YJ.months : [fixMonth]) for (const h of on.hour ? YJ.hours : [fixHour]) for (const n of on.place ? names : [fixPlace]) {
+      if (m === fixMonth && h === fixHour && n === fixPlace) continue;
+      const c = clearRaw(n, m, h);
+      if (!Number.isNaN(c)) out.push({ n, m, h, c, o: names.indexOf(n) });
+    }
+    return out.sort((a, b) => b.c - a.c || a.h - b.h || a.m - b.m || a.o - b.o);
+  };
+  const flexLine = (t, cur) => { const g = rnd(t.c / 10) - rnd(cur / 10); return `${t.n}, ${MONTH_NAMES[t.m - 1]}, ${HOUR_NAMES[t.h]}: ${rnd(t.c / 10)} of 10 days clear${g > 0 ? ` (+${g} vs your plan)` : " (about the same as your plan)"}`; };
+  const cur10 = clearRaw(beach10.n, 10, beach10.h), flex10 = flexTop(10, beach10.h, beach10.n, { place: true, hour: true });
+  if (flex10[0].c > cur10) {
+    check("the flexible list ranks every place and hour", JSON.stringify(await sh.locator("#flex-list li").allTextContents()) === JSON.stringify(flex10.slice(0, 3).map((t) => flexLine(t, cur10))), JSON.stringify(await sh.locator("#flex-list li").allTextContents()));
+  } else check("the flexible list says the plan is already the clearest", (await sh.locator("#flex-note").textContent()) === "Your plan is already the clearest of these." && (await sh.locator("#flex-list li").count()) === 0);
+  await sh.locator(".flex-toggles button", { hasText: "Place" }).click();
+  await sh.locator(".flex-toggles button", { hasText: "Month" }).click();
+  const flexHM = flexTop(10, beach10.h, beach10.n, { hour: true, month: true });
+  check("the toggles hold the place and free the month", (await sh.locator(".flex-toggles button", { hasText: "Place" }).getAttribute("aria-pressed")) === "false"
+    && (await sh.locator("#flex-list li").first().textContent()) === flexLine(flexHM[0], cur10), await sh.locator("#flex-list li").first().textContent());
+  await sh.locator("#flex-list li button").first().click();
+  check("a flexible row opens it in the planner", (await sh.locator("#plan-head").textContent()).startsWith(`${flexHM[0].n}, ${MONTH_NAMES[flexHM[0].m - 1]}, ${HOUR_NAMES[flexHM[0].h]}:`), await sh.locator("#plan-head").textContent());
+  // Within 10 km: every unmasked cell whose center is that close to the place, ranked here with code of its own
+  const MASKED = new Set(JSON.parse(await readFile(join(ROOT, "data", "cloud.json"), "utf8")).masked);
+  const cellClear = (i, j, m, h) => { const v = []; for (let a = Math.max(i - 1, 0); a <= Math.min(i + 1, YJ.nlat - 1); a++) for (let b = Math.max(j - 1, 0); b <= Math.min(j + 1, YJ.nlon - 1); b++) { const x = yearCell(m, h, a, b); if (!Number.isNaN(x)) v.push(x); } return v.length ? 100 - rnd(mean(v)) : NaN; };
+  const home = flexHM[0], [hLat, hLon] = PL.places[home.n], hi = rnd((hLat - YJ.lat0) / YJ.step), hj = rnd((hLon - YJ.lon0) / YJ.step), near = [];
+  for (let i = 0; i < YJ.nlat; i++) for (let j = 0; j < YJ.nlon; j++) {
+    const dx = (YJ.lon0 + j * YJ.step - hLon) * 111.2 * Math.cos((hLat * Math.PI) / 180), dy = (YJ.lat0 + i * YJ.step - hLat) * 111.2;
+    if (Math.hypot(dx, dy) > 10 || MASKED.has(i * YJ.nlon + j)) continue;
+    for (const m of YJ.months) for (const h of YJ.hours) {
+      if (m === home.m && h === home.h && i === hi && j === hj) continue;
+      const c = cellClear(i, j, m, h);
+      if (!Number.isNaN(c)) near.push({ i, j, m, h, c, d: Math.hypot(dx, dy) });
+    }
+  }
+  near.sort((a, b) => b.c - a.c || a.h - b.h || a.m - b.m || (a.i * YJ.nlon + a.j) - (b.i * YJ.nlon + b.j));
+  await sh.selectOption("#flex-within", "10");
+  const homeClear = clearRaw(home.n, home.m, home.h), nearGain = rnd(near[0].c / 10) - rnd(homeClear / 10), nearText = await sh.locator("#flex-list li").first().textContent();
+  check("within 10 km ranks the map cells around the place", (await sh.locator(".flex-toggles button", { hasText: "Place" }).getAttribute("aria-pressed")) === "true"
+    && nearText.endsWith(`, ${MONTH_NAMES[near[0].m - 1]}, ${HOUR_NAMES[near[0].h]}: ${rnd(near[0].c / 10)} of 10 days clear${nearGain > 0 ? ` (+${nearGain} vs your plan)` : " (about the same as your plan)"}`)
+    && (rnd(near[0].d) === 0 ? nearText.startsWith(`${home.n},`) : nearText.startsWith(`${rnd(near[0].d)} km `)), `${nearText} want ${JSON.stringify(near[0])}`);
+  await sh.locator("#flex-list li button").first().click();
+  const pickedCell = near[0].i !== hi || near[0].j !== hj;
+  check("a cell row picks that cell", (await sh.locator("#plan-place").inputValue()) === (pickedCell ? "Picked cell" : home.n)
+    && (await sh.locator("#plan-head").textContent()).startsWith(`${pickedCell ? "Picked cell" : home.n}, ${MONTH_NAMES[near[0].m - 1]}, ${HOUR_NAMES[near[0].h]}:`), await sh.locator("#plan-head").textContent());
   await sh.goto(`${baseURL}?place=Ramona&month=7&hour=9`, { waitUntil: "networkidle" });
   await sh.waitForSelector("#plan-best:not([hidden])", { timeout: 15000 });
   check("a shared link opens the plan, the map pick and the planner in view", (await sh.locator("#plan-head").textContent()).startsWith("Ramona, July, 9 AM:")
