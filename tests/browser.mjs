@@ -1068,6 +1068,28 @@ try {
   await sh.waitForSelector("#plan-best:not([hidden])", { timeout: 15000 });
   check("an address with unknown values opens the page as usual", (await sh.locator("#plan-head").textContent()).startsWith("El Cajon, June, 10 AM:")
     && (await sh.evaluate(() => scrollY)) === 0 && (await sh.locator("#plan-best img, #plan-head img").count()) === 0);
+  // Prefer Gray: the best plan line, the flexible list and "clear by when" rank by cloud, computed here with code of its own
+  await sh.goto(baseURL, { waitUntil: "networkidle" });
+  await sh.waitForSelector("#plan-best:not([hidden])", { timeout: 15000 });
+  await sh.locator(".pref-toggles button", { hasText: "Gray" }).click();
+  const grayOf = (m, names, last) => { let b = null; for (const h of YJ.hours.filter((h) => h <= last)) for (const n of names) { const c = clearRaw(n, m, h); if (!Number.isNaN(c) && (!b || c < b.c)) b = { n, h, c }; } return b; };
+  const grayLine = (m) => { const a = grayOf(m, PL.coastal, 11), e = grayOf(m, Object.keys(PL.places), 9);
+    return `In ${MONTH_NAMES[m - 1]}, the grayest beach morning: ${a.n} at ${HOUR_NAMES[a.h]}, ${10 - rnd(a.c / 10)} in 10. For gray by 9 AM: ${e.n} at ${HOUR_NAMES[e.h]}, ${10 - rnd(e.c / 10)} in 10.`; };
+  check("Gray is pressed and the best plan line for June is the grayest", (await sh.locator(".pref-toggles button", { hasText: "Gray" }).getAttribute("aria-pressed")) === "true"
+    && (await sh.locator(".pref-toggles button", { hasText: "Sun" }).getAttribute("aria-pressed")) === "false"
+    && (await sh.locator("#plan-best").textContent()) === grayLine(6), await sh.locator("#plan-best").textContent());
+  const ecCur = clearRaw("El Cajon", 6, 10), grayTop = [];
+  for (const h of YJ.hours) for (const n of Object.keys(PL.places)) { const c = clearRaw(n, 6, h); if (!(h === 10 && n === "El Cajon") && !Number.isNaN(c)) grayTop.push({ n, h, c, o: Object.keys(PL.places).indexOf(n) }); }
+  grayTop.sort((a, b) => a.c - b.c || a.h - b.h || a.o - b.o);
+  const gt = grayTop[0], gGain = (10 - rnd(gt.c / 10)) - (10 - rnd(ecCur / 10));
+  check("Gray puts the grayest plan at the top of the flexible list", gt.c < ecCur
+    ? (await sh.locator("#flex-list li").allTextContents())[0] === `${gt.n}, June, ${HOUR_NAMES[gt.h]}: ${10 - rnd(gt.c / 10)} of 10 days gray${gGain > 0 ? ` (+${gGain} vs your plan)` : " (about the same as your plan)"}`
+    : (await sh.locator("#flex-note").textContent()) === "Your plan is already the grayest of these.", `${(await sh.locator("#flex-list li").allTextContents())[0]} want ${JSON.stringify(gt)}`);
+  let ecGray = null;
+  for (const h of YJ.hours) { const c = clearRaw("El Cajon", 6, h); if (Number.isNaN(c) || 10 - rnd(c / 10) < 6) break; ecGray = h; }
+  check("Gray says how long El Cajon stays gray", (await sh.locator("#plan-by-when").textContent()) === (ecGray === null ? "" : `In June, El Cajon stays gray on 6 or more of 10 days until ${HOUR_NAMES[ecGray]}.`), await sh.locator("#plan-by-when").textContent());
+  await sh.locator(".pref-toggles button", { hasText: "Sun" }).click();
+  check("Sun brings the best plan line back", (await sh.locator("#plan-best").textContent()) === bestLine(6) && ((await sh.locator("#flex-list li").allTextContents())[0] ?? "").includes("days clear"), await sh.locator("#plan-best").textContent());
   await sh.close();
   // the layers are slower than the year data: the year sections draw first and the layers parts appear when they arrive
   const late = await browser.newPage({ viewport: { width: 1440, height: 900 } });
