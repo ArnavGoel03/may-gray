@@ -388,6 +388,13 @@ export function fitChartText() {
   }
 }
 
+/** A chapter's finding line: its key number set large, then the rest of the sentence. */
+export function setFinding(el, big, rest) {
+  const b = document.createElement("b");
+  b.className = "big";
+  b.textContent = big;
+  el.replaceChildren(b, ` ${rest}`);
+}
 /** Writes a caption only when its words change, so a screen reader is not read the same sentence again. */
 export function setText(el, text) { if (el.textContent !== text) el.textContent = text; }
 export const setLive = (el, on) => el.setAttribute("aria-live", on ? "polite" : "off");
@@ -475,6 +482,11 @@ function writeIntro() {
   howto.textContent = `Across ${data.days[ALL]} days of May and June, the coast was cloudy at ${hourLabel(first)} on `
     + `${pct(coast[0])} of days and at ${hourLabel(14)} on ${pct(coast[k2])}. Drag the hour, press Play, or click a place on the map.`;
   howto.hidden = false;
+  // Section 1's finding: the gray the coast still holds at the last hour, against the inland valleys.
+  const last = data.hours.length - 1;
+  const inland = d3.mean(INLAND, (n) => curve(ALL, at(n).i, at(n).j)[last]);
+  setFinding($("s1-finding"), pct(coast[last]), `of May and June days were still gray on the coast at ${hourLabel(data.hours[last])}, `
+    + `against ${pct(inland)} in the inland valleys.`);
   $("source").textContent = `Source: ${data.source}, ${hourLabel(first)} to ${hourLabel(data.hours[data.hours.length - 1])} `
     + `Pacific Daylight Time, ${groupLabel(ALL)}, on a ${data.step} degree grid. The mask counts any cloud, not only the marine layer. `
     + `Earlier hours are left out because the mask misses much of the low cloud around sunrise, and a few scans are `

@@ -1,7 +1,7 @@
 // Section 2: when it clears. A map in which each square is coloured by the first hour, from 8 AM on, when it was clear
 // on at least half the days of the chosen month, with the two answers the page leans on written on it.
 /* global d3 */
-import { $, buildSeg, binColor, hourLabel, drawMapBase, setText, data, at, PLACES, CLEAR_AT, DOT_R, DOT_CSS, LABEL_GAP } from "./app.js";
+import { $, buildSeg, binColor, hourLabel, drawMapBase, setText, setFinding, data, at, PLACES, CLEAR_AT, DOT_R, DOT_CSS, LABEL_GAP } from "./app.js";
 import { meta, cell, cloudy, monthName, monthShort, NO_READING, STORY } from "./year.js";
 
 // The two places written on the map: the coast's answer and the valley's. side is where the label sits against its dot,
@@ -45,7 +45,21 @@ export function buildBurn() {
   // Dots and labels are sized for the screen, as on the section 1 map, and placed again whenever the map's width changes
   // (the label font changes at the phone breakpoint, and a clamped label depends on its own length).
   new ResizeObserver(layout).observe(svg.node());
+  finding();
   render();
+}
+
+/** The chapter's finding, fixed on the story month whatever month the map shows: when the valley clears, and the coast. */
+function finding() {
+  const keep = month;
+  month = STORY.month;
+  const [coast, valley] = [placeClass("UC San Diego"), placeClass("El Cajon")];
+  month = keep;
+  const el = $("s1b-finding");
+  if ([coast, valley].some(Number.isNaN) || never(valley)) { el.hidden = true; return; }
+  const by = byWords(valley);
+  setFinding(el, by[0].toUpperCase() + by.slice(1), `El Cajon was usually clear on ${monthName(STORY.month)} mornings, while UC San Diego `
+    + `${clause(coast) ?? `waited until ${hourLabel(hours()[coast])}`}.`);
 }
 
 function render() {

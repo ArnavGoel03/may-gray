@@ -51,6 +51,8 @@
           <figcaption id="map-caption"></figcaption>
         </figure>
         <figure class="line-wrap">
+          <!-- the chapter's one finding, its number computed by app.js; it heads the chart column so the map keeps its place on the page -->
+          <p class="finding" id="s1-finding"></p>
           <h3 id="line-title"></h3>
           <svg id="line" role="img" aria-label="Share of days cloudy at each hour for the selected place, next to the coastal average. The caption below gives the reading at the selected hour."></svg>
           <figcaption id="line-caption" aria-live="polite"></figcaption>
@@ -59,11 +61,11 @@
     </section>
     </div>
 
-    <section class="step" aria-labelledby="s1b">
+    <section class="step step-cont" aria-labelledby="s1b">  <!-- a second view of section 1: where, then when -->
       <h2 id="s1b"><span class="num">2</span> But inland, it clears hours sooner</h2>
-      <p class="prose">Each square is colored by the first hour, from 8 AM on, when it was clear on more than half the days of the month you pick. Lighter means earlier. All three years, 2023 to 2025, are counted together.</p>
       <p class="status year-status">Loading the full-year data.</p>
       <div class="year-body" hidden>
+        <p class="finding" id="s1b-finding"></p>  <!-- written by burn.js -->
         <figure class="burn">
           <fieldset class="years">
             <legend class="vh">Month to show</legend>
@@ -77,13 +79,14 @@
           <figcaption id="burn-caption" aria-live="polite"></figcaption>
         </figure>
       </div>
+      <p class="prose">Each square is colored by the first hour, from 8 AM on, when it was clear on more than half the days of the month you pick. Lighter means earlier. All three years, 2023 to 2025, are counted together.</p>
     </section>
 
     <section class="step" aria-labelledby="s2">
       <h2 id="s2"><span class="num">3</span> And it depends on the month</h2>
-      <p class="prose">The first map covers May and June. Across the whole year the picture changes. Each square below is one month at one hour: darker means cloudy on more days, counting all three years, 2023 to 2025, together. Choose a place here, or click one on the map, to set it against the coast.</p>
       <p class="status year-status">Loading the full-year data.</p>
       <div class="year-body" hidden>  <!-- shown by sections.js once year.json and year.bin have loaded -->
+        <p class="finding" id="s2-finding"></p>  <!-- written by season.js -->
         <div class="field"><label for="season-place">Place</label><select id="season-place"></select></div>
         <figure>
           <div class="heat-pair">
@@ -94,13 +97,14 @@
           <figcaption id="season-caption" aria-live="polite"></figcaption>
         </figure>
       </div>
+      <p class="prose">The first map covers May and June. Across the whole year the picture changes. Each square above is one month at one hour: darker means cloudy on more days, counting all three years, 2023 to 2025, together. Choose a place here, or click one on the map, to set it against the coast.</p>
     </section>
 
     <section class="step" aria-labelledby="s3">
       <h2 id="s3"><span class="num">4</span> Three years, day by day</h2>
-      <p class="prose">Averages hide single days. Each thin bar is one day, from 1 January 2023 to 31 December 2025. Darker means more of that day, between 8 AM and 4 PM, was cloudy.</p>
       <p class="status year-status">Loading the full-year data.</p>
       <div class="year-body" hidden>
+        <p class="finding" id="s3-finding"></p>  <!-- written by daily.js -->
         <figure>
           <fieldset class="years">
             <legend class="vh">Place to show</legend>
@@ -114,6 +118,7 @@
           <figcaption id="strip-caption" aria-live="polite"></figcaption>
         </figure>
       </div>
+      <p class="prose">Averages hide single days. Each thin bar is one day, from 1 January 2023 to 31 December 2025. Darker means more of that day, between 8 AM and 4 PM, was cloudy.</p>
     </section>
 
     <section class="step" aria-labelledby="s4">

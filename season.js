@@ -1,16 +1,17 @@
 // Section 2: two heat maps of the share of days cloudy, month by hour, for the chosen place and for the coastal average.
 /* global d3 */
-import { $, binColor, hourLabel, pct, state, onPick, showTip, hideTip, drawLegend, addHatch, setText, setLive } from "./app.js";
+import { $, binColor, hourLabel, pct, state, onPick, showTip, hideTip, drawLegend, addHatch, setText, setLive, setFinding } from "./app.js";
 import { meta, cloudy, coastCloudy, monthName, monthShort, setPlan, argBest, placeName, STORY, NO_READING } from "./year.js";
 
 // Heat map drawing, in SVG units: the left margin holds the hour labels, the top margin the bracket over the cloudiest
 // months, the bottom margin the month names and the marker under the clearest month.
 const CELL = { w: 30, h: 20 };
-const MARGIN = { top: 36, right: 8, bottom: 52, left: 46 };
+const MARGIN = { top: 56, right: 8, bottom: 52, left: 46 };  // top: the bracket label, and above it the early-hour callout on its own line
 const BRACKET = "May Gray and June Gloom";
 const EDGE = 3;           // an annotation label keeps this far from the edge of its chart
 const TIP = "heat";  // this section's claim on the shared tooltip
-const COAST_TITLE = "Coastal average";  // the coastal panel's title, written into the page by buildSeason
+const COAST_TITLE = "Coastal average";
+const CALLOUT = `Clearest at ${hourLabel(STORY.earlyHour)}`;  // the label over the coastal map's outlined square  // the coastal panel's title, written into the page by buildSeason
 
 const panels = [
   { id: "heat-place", named: true, read: (m, h) => cloudy(m, h, state.pick), bracket: false },
@@ -54,6 +55,13 @@ export function buildSeason() {
     p.notes = svg.append("g").attr("class", "notes");
   }
   $("heat-coast-title").textContent = COAST_TITLE;
+  // the finding: the coast's clearest month at the early hour, against the story month
+  const early = months.map((m) => coastCloudy(m, STORY.earlyHour)), lo = argBest(early, -1);
+  if (lo >= 0) {
+    setFinding($("s2-finding"), monthName(months[lo]), `is the coast's clearest month at ${hourLabel(STORY.earlyHour)}: gray on ${pct(early[lo])} of days, `
+      + `against ${pct(early[STORY.month - months[0]])} in ${monthName(STORY.month)}.`);
+    panels[1].early = months[lo];
+  } else $("s2-finding").hidden = true;
   d3.select("#season-scale").call(drawLegend);
   onPick(update);
   addEventListener("scroll", () => hideTip(TIP), { passive: true });
@@ -98,6 +106,13 @@ function annotate(p) {
     const m = months[low], yt = y(hours[hours.length - 1]) + CELL.h + 22, cx = x(m) + CELL.w / 2;
     p.notes.append("path").attr("class", "marker").attr("d", `M${cx},${yt}l4.5,7h-9z`);
     place(p.notes.append("text").attr("class", "note").attr("y", yt + 20).text(`Clearest: ${monthName(m)}`), cx, p.w);
+  }
+  // the coastal map only: its clearest month at the early hour, outlined, with a short label and leader above the grid
+  if (p.early !== undefined && hours.includes(STORY.earlyHour)) {
+    const cx = x(p.early) + CELL.w / 2, yc = y(STORY.earlyHour), yl = MARGIN.top - 34;
+    p.notes.append("rect").attr("class", "callout-box").attr("x", x(p.early)).attr("y", yc).attr("width", CELL.w).attr("height", CELL.h);
+    p.notes.append("path").attr("class", "leader").attr("d", `M${cx},${yl + 4}V${yc}`);
+    place(p.notes.append("text").attr("class", "callout").attr("y", yl).text(CALLOUT), cx, p.w);
   }
 }
 /** Centres a label on cx, then slides it back inside the chart if it would run past an edge. */

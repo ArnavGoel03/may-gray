@@ -1,6 +1,6 @@
 // Section 3: every day of 2023 to 2025 as a thin bar, one row per year, shaded by how much of the day was cloudy.
 /* global d3 */
-import { $, binColor, buildSeg, pct, showTip, hideTip, drawLegend, addHatch, setText, setLive } from "./app.js";
+import { $, binColor, buildSeg, pct, showTip, hideTip, drawLegend, addHatch, setText, setLive, setFinding } from "./app.js";
 import { meta, STORY, NO_READING } from "./year.js";
 
 export const SERIES = [
@@ -19,12 +19,13 @@ const BAND_PAD = 2;       // the band reaches this far above and below its row, 
 const BAND_LABEL = "May and June";
 const DAY_MS = 864e5;
 const ROW = { h: 40, gap: 6 };
-const MARGIN = { top: 52, right: 6, bottom: 22, left: 44 };
+const MARGIN = { top: 52, right: 6, bottom: 44, left: 44 };  // the bottom holds the month names, then the run key
 const NOTE_TOP = 14;      // baseline of the Hilary note, the top row; the band's label sits one row down, over its bracket, so the two never share a line
 const INSET = 5;          // bars stop this far short of the row's top and bottom, so the band shows behind them
 const MIN_MONTH_W = 30;   // below this width a month is named by its first letter
 const EDGE = 3;
 const fullDate = d3.utcFormat("%-d %B %Y");
+const RUN_KEY = 26;       // the run key sits this far below the month names
 
 let series = DEFAULT_SERIES, days, years, cur = null, hover = null, width = 0;
 let byPointer = false;  // the strip was focused by a press, not by the keyboard
@@ -97,8 +98,9 @@ function draw() {
     const w = t.node().getComputedTextLength();
     t.attr("text-anchor", "start").attr("x", Math.max(Math.min(hx - 2, width - w - EDGE), EDGE));  // slid back inside, still over the marker
   }
+  s.append("g").attr("class", "run");  // the longest gray run, drawn by recolour for the current series
   s.append("rect").attr("class", "cursor").attr("height", ROW.h).attr("visibility", "hidden");
-  geo = { step, bar, rowTop, x };
+  geo = { step, bar, rowTop, x, keyY: axisY + RUN_KEY };
   recolour();
   show();
 }
@@ -113,8 +115,41 @@ function recolour() {
   svg().selectAll("rect.day").attr("fill", (day) => { const v = value(day.k); return Number.isNaN(v) ? "url(#hatch-strip)" : binColor(v); })
     .classed("none", (day) => Number.isNaN(value(day.k)));
   $("strip-none-key").hidden = !days.some((day) => Number.isNaN(value(day.k)));  // the hatch is explained only when it appears
+  drawRun();
   const label = SERIES.find((o) => o.value === series).label;
   svg().attr("aria-label", `Daily share of the day cloudy, ${label.toLowerCase()}, one bar per day from ${fullDate(days[0].date)} to ${fullDate(days[days.length - 1].date)}, one row per year. Darker means cloudier.`);
+}
+
+/** The longest run of consecutive days more than HALF cloudy (the caption's "more than half cloudy"), as {from, to, n}
+ *  day indices, or null. A day with no reading ends a run. The first longest run wins a tie. */
+function longestRun() {
+  let best = null, start = 0;
+  for (let k = 0; k <= days.length; k++) {
+    if (k < days.length && value(k) > HALF) continue;
+    const n = k - start;
+    if (n > 0 && (!best || n > best.n)) best = { from: start, to: k - 1, n };
+    start = k + 1;
+  }
+  return best;
+}
+/** Outlines the longest run on the strip (one box per year row it touches), keys it under the months, and writes the finding. */
+function drawRun() {
+  const g = svg().select("g.run");
+  g.selectAll("*").remove();
+  const run = longestRun(), el = $("s3-finding");
+  el.hidden = !run;
+  if (!run || !geo) return;
+  for (const [r, { list }] of years.entries()) {
+    const inRow = list.filter((day) => day.k >= run.from && day.k <= run.to);
+    if (!inRow.length) continue;
+    const x0 = geo.x(inRow[0]) - 1, x1 = geo.x(inRow[inRow.length - 1]) + geo.bar + 1;
+    g.append("rect").attr("class", "run-box").attr("x", x0).attr("y", geo.rowTop(r)).attr("width", x1 - x0).attr("height", ROW.h);
+  }
+  g.append("rect").attr("class", "run-box").attr("x", MARGIN.left).attr("y", geo.keyY - 9).attr("width", 14).attr("height", 10);
+  g.append("text").attr("class", "run-label").attr("x", MARGIN.left + 20).attr("y", geo.keyY).text(`Outlined: ${run.n} days in a row more than half cloudy`);
+  const { name } = SERIES.find((o) => o.value === series);
+  setFinding(el, `${run.n} days`, `in a row more than half cloudy, from ${fullDate(days[run.from].date)} to ${fullDate(days[run.to].date)}: `
+    + `the longest gray run for the ${name} in the record.`);
 }
 
 // ---- reading, caption and keyboard -----------------------------------------------------------------------------
