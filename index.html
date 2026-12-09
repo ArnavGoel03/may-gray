@@ -51,6 +51,11 @@
           <figcaption id="map-caption"></figcaption>
           <!-- owner 2026-12-09: say plainly that the cloudy or clear call is NOAA's, not this project's -->
           <p class="source-note">Cloudy or clear is NOAA's call for each pixel and scan (the GOES-18 Binary Cloud Mask); this map counts the days it said cloudy.</p>
+          <details class="method">
+            <summary>How this was counted</summary>
+            <p>The satellite scans the county every few minutes; the first scan of each hour is kept. NOAA's mask labels every pixel of that scan clear or cloudy by testing its brightness and temperature in several wavelengths against what bare ground would show. For each 2 km square and hour, the share is the days it was labelled cloudy divided by the days with a scan.</p>
+            <p>Two filters remove known errors. Before 8 AM the mask misses much of the low cloud (6 and 7 AM read clearer than 8 AM, the opposite of how the marine layer behaves), so the page starts at 8. And a square is hatched and left out when it differs from the median of its neighbours by more than 20 points at 3 or more hours: weather does not do that hour after hour, so it is the surface (mixed land and water pixels, bright or cold ground) fooling the mask.</p>
+          </details>
         </figure>
         <figure class="line-wrap">
           <!-- the chapter's one finding, its number computed by app.js; it heads the chart column so the map keeps its place on the page -->
