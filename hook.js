@@ -7,7 +7,9 @@ import { STORY, cloudy, clearOf, daysOfTen, OF_TEN } from "./year.js";
 const PLACE = "Pacific Beach";
 // Which "clear on k of 10 days" each choice in index.html covers, in its order: most days, about half, about 1 in 10.
 const FITS = [(k) => k >= 8, (k) => k >= 3 && k <= 7, (k) => k <= 2];
-const reveal = (k) => `About ${k} ${k === 1 ? "day" : "days"} in ${OF_TEN}. Drag the hour to see where it clears first.`;
+// The lead says whether the guess was right; the choices run sunniest first, so a wrong pick before the right one guessed sunnier.
+const lead = (picked, right) => picked === right ? "You got it. " : picked < right ? "Most people guess sunnier. " : "";
+const reveal = (k, picked, right) => `${lead(picked, right)}About ${k} ${k === 1 ? "day" : "days"} in ${OF_TEN}. Drag the hour to see where it clears first.`;
 
 export function buildHook() {
   const k = daysOfTen(clearOf(cloudy(STORY.month, STORY.earlyHour, at(PLACE))));
@@ -17,7 +19,7 @@ export function buildHook() {
     b.disabled = false;
     b.addEventListener("click", () => {
       choices.forEach((c, n) => { c.disabled = true; c.classList.toggle("picked", c === b); c.classList.toggle("right", FITS[n](k)); });
-      answer.textContent = reveal(k);
+      answer.textContent = reveal(k, choices.indexOf(b), FITS.findIndex((fits) => fits(k)));
       answer.hidden = false;
     });
   }

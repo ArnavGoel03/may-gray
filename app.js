@@ -343,7 +343,7 @@ function drawTip() {
   const v = value(state.group, state.hour, t.i, t.j);
   const where = `${latOf(t.i).toFixed(2)} N, ${Math.abs(lonOf(t.j)).toFixed(2)} W`;
   const what = isMasked(t.i, t.j)
-    ? "Not counted: this cell reads far cloudier than its neighbours for several hours of the day."
+    ? "Not counted: this cell reads far cloudier than its neighbors for several hours of the day."
     : Number.isNaN(v) ? "No reading at this hour."
     : `Cloudy on ${pct(v)} of days at ${hourLabel(data.hours[state.hour])}.`;
   showTip(where, what, t.x, t.y);

@@ -46,7 +46,7 @@
           <svg id="map" role="group" aria-label="Map of San Diego County showing the share of days each place was cloudy at the selected hour. The named places are buttons that draw that place in the chart."></svg>
           <div class="legend">
             <svg id="legend" class="scale" aria-hidden="true"></svg>
-            <span class="key"><i class="swatch masked"></i> not counted (reads far cloudier than its neighbours)</span>
+            <span class="key"><i class="swatch masked"></i> not counted (reads far cloudier than its neighbors)</span>
           </div>
           <figcaption id="map-caption"></figcaption>
         </figure>
@@ -61,7 +61,7 @@
 
     <section class="step" aria-labelledby="s1b">
       <h2 id="s1b"><span class="num">2</span> But inland, it clears hours sooner</h2>
-      <p class="prose">Each square is coloured by the first hour, from 8 AM on, when it was clear on at least half the days of the month you pick. Lighter means earlier.</p>
+      <p class="prose">Each square is colored by the first hour, from 8 AM on, when it was clear on at least half the days of the month you pick. Lighter means earlier.</p>
       <p class="status year-status">Loading the full-year data.</p>
       <div class="year-body" hidden>
         <figure class="burn">
@@ -72,7 +72,7 @@
           <svg id="burn" role="img" aria-label=""></svg>  <!-- the label is the caption, written by burn.js -->
           <div class="legend">
             <svg id="burn-scale" class="scale burn-scale" aria-hidden="true"></svg>
-            <span class="key"><i class="swatch masked"></i> not counted (reads far cloudier than its neighbours)</span>
+            <span class="key"><i class="swatch masked"></i> not counted (reads far cloudier than its neighbors)</span>
           </div>
           <figcaption id="burn-caption" aria-live="polite"></figcaption>
         </figure>
@@ -81,7 +81,7 @@
 
     <section class="step" aria-labelledby="s2">
       <h2 id="s2"><span class="num">3</span> And it depends on the month</h2>
-      <p class="prose">The map above covers May and June. Across the whole year the picture changes. Each square below is one month at one hour: darker means cloudy on more days. Choose a place here, or click one on the map, to set it against the coast.</p>
+      <p class="prose">The first map covers May and June. Across the whole year the picture changes. Each square below is one month at one hour: darker means cloudy on more days. Choose a place here, or click one on the map, to set it against the coast.</p>
       <p class="status year-status">Loading the full-year data.</p>
       <div class="year-body" hidden>  <!-- shown by sections.js once year.json and year.bin have loaded -->
         <div class="field"><label for="season-place">Place</label><select id="season-place"></select></div>
@@ -120,7 +120,7 @@
       <h2 id="s4"><span class="num">5</span> Why it happens</h2>
       <p class="prose">In late spring the ocean off San Diego is still cold while the land warms quickly. Air resting on the cold water is cool and damp, and a layer of warmer air sits above it like a lid. Low cloud forms under that lid and drifts ashore overnight.</p>
       <p class="prose">After sunrise the land heats the air from below, and the cloud thins from its inland edge back towards the beach. That is the retreat the first map shows, and it is why a valley clears hours before the coast.</p>
-      <p class="prose">Winter cloud is different. It arrives with storms that cover the coast and the valleys alike, which is why the winter months above show almost no gap between them.</p>
+      <p class="prose">Winter cloud is different. It arrives with storms that cover the coast and the valleys alike, so October to December show almost no gap between them; in February and March the valleys still clear two to three hours sooner.</p>
       <div class="why-pair">
       <div class="hov-col">
         <p class="status year-status">Loading the full-year data.</p>

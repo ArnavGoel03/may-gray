@@ -720,13 +720,13 @@ try {
   const burnFills = () => yr.$$eval("#burn .cells rect", (rs) => rs.map((r) => r.getAttribute("fill")));
   const swatches = await yr.$$eval("#burn-scale rect", (rs) => rs.map((r) => r.getAttribute("fill")));
   const legendText = await yr.$$eval("#burn-scale text", (ts) => ts.map((t) => t.textContent));  // the first line of each name, then the second
-  check("the burn-off paragraph", (await text("section[aria-labelledby=s1b] .prose")) === "Each square is coloured by the first hour, from 8 AM on, when it was clear on at least half the days of the month you pick. Lighter means earlier.");
+  check("the burn-off paragraph", (await text("section[aria-labelledby=s1b] .prose")) === "Each square is colored by the first hour, from 8 AM on, when it was clear on at least half the days of the month you pick. Lighter means earlier.");
   // The guess-first hook: choices enabled once the year data loads; a pick reveals the answer read from the data
   const hookBtns = yr.locator("#hook button");
   check("the hook offers three enabled choices", (await hookBtns.count()) === 3 && (await hookBtns.evaluateAll((bs) => bs.every((b) => !b.disabled))) && (await yr.locator("#hook-answer").isHidden()));
   await hookBtns.nth(0).click();
   const hookAnswer = await text("#hook-answer");
-  check("a hook pick reveals the June 8 AM Pacific Beach answer and marks the right choice", /^About \d+ days? in 10\. Drag the hour to see where it clears first\.$/.test(hookAnswer)
+  check("a hook pick reveals the June 8 AM Pacific Beach answer and marks the right choice", /^Most people guess sunnier\. About \d+ days? in 10\. Drag the hour to see where it clears first\.$/.test(hookAnswer)
     && (await hookBtns.evaluateAll((bs) => bs.every((b) => b.disabled) && bs.filter((b) => b.classList.contains("right")).length === 1 && bs[0].classList.contains("picked") && bs[2].classList.contains("right"))), hookAnswer);
   check("the burn-off section is numbered 2 and the later ones follow", (await yr.locator("h2 .num").allTextContents()).join(",") === "1,2,3,4,5,6" && (await text("#s1b")) === "2 But inland, it clears hours sooner");
   check("the burn-off legend has ten swatches named in order", swatches.length === 10 && JSON.stringify(BURN_LABELS.map((_, c) => [legendText[c], legendText[10 + c]].filter(Boolean).join(" "))) === JSON.stringify(BURN_LABELS), JSON.stringify(legendText));
