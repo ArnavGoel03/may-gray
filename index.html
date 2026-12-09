@@ -194,6 +194,7 @@
         <div class="plan-flex">  <!-- filled by planner.js: the three clearest plans that change only what the reader is flexible on -->
           <div class="flex-toggles" role="group" aria-labelledby="flex-label"><span id="flex-label">Flexible on:</span>
             <button type="button" data-flex="place" aria-pressed="true">Place</button><button type="button" data-flex="hour" aria-pressed="true">Hour</button><button type="button" data-flex="month" aria-pressed="false">Month</button>
+            <label for="flex-within">Within</label><select id="flex-within"><option value="0" selected>Off</option><option value="5">5 km</option><option value="10">10 km</option><option value="25">25 km</option></select>
           </div>
           <ol class="flex-list" id="flex-list" aria-live="polite"></ol>
           <p class="flex-note" id="flex-note" hidden></p>

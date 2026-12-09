@@ -984,6 +984,29 @@ try {
     && (await sh.locator("#flex-list li").first().textContent()) === flexLine(flexHM[0], cur10), await sh.locator("#flex-list li").first().textContent());
   await sh.locator("#flex-list li button").first().click();
   check("a flexible row opens it in the planner", (await sh.locator("#plan-head").textContent()).startsWith(`${flexHM[0].n}, ${MONTH_NAMES[flexHM[0].m - 1]}, ${HOUR_NAMES[flexHM[0].h]}:`), await sh.locator("#plan-head").textContent());
+  // Within 10 km: every unmasked cell whose center is that close to the place, ranked here with code of its own
+  const MASKED = new Set(JSON.parse(await readFile(join(ROOT, "data", "cloud.json"), "utf8")).masked);
+  const cellClear = (i, j, m, h) => { const v = []; for (let a = Math.max(i - 1, 0); a <= Math.min(i + 1, YJ.nlat - 1); a++) for (let b = Math.max(j - 1, 0); b <= Math.min(j + 1, YJ.nlon - 1); b++) { const x = yearCell(m, h, a, b); if (!Number.isNaN(x)) v.push(x); } return v.length ? 100 - rnd(mean(v)) : NaN; };
+  const home = flexHM[0], [hLat, hLon] = PL.places[home.n], hi = rnd((hLat - YJ.lat0) / YJ.step), hj = rnd((hLon - YJ.lon0) / YJ.step), near = [];
+  for (let i = 0; i < YJ.nlat; i++) for (let j = 0; j < YJ.nlon; j++) {
+    const dx = (YJ.lon0 + j * YJ.step - hLon) * 111.2 * Math.cos((hLat * Math.PI) / 180), dy = (YJ.lat0 + i * YJ.step - hLat) * 111.2;
+    if (Math.hypot(dx, dy) > 10 || MASKED.has(i * YJ.nlon + j)) continue;
+    for (const m of YJ.months) for (const h of YJ.hours) {
+      if (m === home.m && h === home.h && i === hi && j === hj) continue;
+      const c = cellClear(i, j, m, h);
+      if (!Number.isNaN(c)) near.push({ i, j, m, h, c, d: Math.hypot(dx, dy) });
+    }
+  }
+  near.sort((a, b) => b.c - a.c || a.h - b.h || a.m - b.m || (a.i * YJ.nlon + a.j) - (b.i * YJ.nlon + b.j));
+  await sh.selectOption("#flex-within", "10");
+  const homeClear = clearRaw(home.n, home.m, home.h), nearGain = rnd(near[0].c / 10) - rnd(homeClear / 10), nearText = await sh.locator("#flex-list li").first().textContent();
+  check("within 10 km ranks the map cells around the place", (await sh.locator(".flex-toggles button", { hasText: "Place" }).getAttribute("aria-pressed")) === "true"
+    && nearText.endsWith(`, ${MONTH_NAMES[near[0].m - 1]}, ${HOUR_NAMES[near[0].h]}: ${rnd(near[0].c / 10)} of 10 days clear${nearGain > 0 ? ` (+${nearGain} vs your plan)` : " (about the same as your plan)"}`)
+    && (rnd(near[0].d) === 0 ? nearText.startsWith(`${home.n},`) : nearText.startsWith(`${rnd(near[0].d)} km `)), `${nearText} want ${JSON.stringify(near[0])}`);
+  await sh.locator("#flex-list li button").first().click();
+  const pickedCell = near[0].i !== hi || near[0].j !== hj;
+  check("a cell row picks that cell", (await sh.locator("#plan-place").inputValue()) === (pickedCell ? "Picked cell" : home.n)
+    && (await sh.locator("#plan-head").textContent()).startsWith(`${pickedCell ? "Picked cell" : home.n}, ${MONTH_NAMES[near[0].m - 1]}, ${HOUR_NAMES[near[0].h]}:`), await sh.locator("#plan-head").textContent());
   await sh.goto(`${baseURL}?place=Ramona&month=7&hour=9`, { waitUntil: "networkidle" });
   await sh.waitForSelector("#plan-best:not([hidden])", { timeout: 15000 });
   check("a shared link opens the plan, the map pick and the planner in view", (await sh.locator("#plan-head").textContent()).startsWith("Ramona, July, 9 AM:")
