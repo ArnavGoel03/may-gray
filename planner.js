@@ -8,8 +8,8 @@ const CHART = { w: 340, row: 22, top: 4, bar: 14, track: 110 };
 const RING = 2;  // the focus ring's stroke width in style.css
 const LABEL_W = { hour: 54, month: 46, place: 114 };  // widths of the row labels, in chart units
 // The best plan line: the clearest beach and hour before noon, and the clearest place by an early hour, for the month shown.
-const MORNING_LAST = 11;  // "a morning at the beach" is 8 to 11 AM
-const SUN_BY = 9;         // "sun by 9 AM": the earliest plan most people would make
+export const MORNING_LAST = 11;  // "a morning at the beach" is 8 to 11 AM
+export const SUN_BY = 9;         // "sun by 9 AM": the earliest plan most people would make
 const SPLIT_INTRO = "It is not a forecast. The ten marks split cloudy days into the low marine layer and higher cloud.";  // replaces the intro's last sentence when the layers loaded
 
 export function buildPlanner() {
@@ -90,7 +90,7 @@ function update() {
 }
 
 /** The clearest (place, hour) of the given places up to the last hour, earliest hour first on a tie, or null with no reading. */
-function clearest(month, names, lastHour) {
+export function clearest(month, names, lastHour) {
   let best = null;
   for (const h of meta.hours.filter((h) => h <= lastHour)) {
     for (const n of names) {

@@ -720,7 +720,7 @@ try {
   const burnFills = () => yr.$$eval("#burn .cells rect", (rs) => rs.map((r) => r.getAttribute("fill")));
   const swatches = await yr.$$eval("#burn-scale rect", (rs) => rs.map((r) => r.getAttribute("fill")));
   const legendText = await yr.$$eval("#burn-scale text", (ts) => ts.map((t) => t.textContent));  // the first line of each name, then the second
-  check("the burn-off paragraph", (await text("section[aria-labelledby=s1b] .prose")) === "Each square is colored by the first hour, from 8 AM on, when it was clear on more than half the days of the month you pick. Lighter means earlier.");
+  check("the burn-off paragraph", (await text("section[aria-labelledby=s1b] .prose")) === "Each square is colored by the first hour, from 8 AM on, when it was clear on more than half the days of the month you pick. Lighter means earlier. All three years, 2023 to 2025, are counted together.");
   // The guess-first hook: choices enabled once the year data loads; a pick reveals the answer read from the data
   const hookBtns = yr.locator("#hook button");
   check("the hook offers three enabled choices", (await hookBtns.count()) === 3 && (await hookBtns.evaluateAll((bs) => bs.every((b) => !b.disabled))) && (await yr.locator("#hook-answer").isHidden()));
@@ -816,6 +816,12 @@ try {
   const june8 = rnd((100 - coastCloudy(6, 8)) / 10);
   const valleys = PL.inland.map((n) => [n, 100 - boxCloudy(n, 6, 10)]).sort((a, b) => b[1] - a[1])[0];
   const clearestM = argmin(MONTHS_1.map((m) => coastCloudy(m, 8)));
+  {
+    const best = (names, last) => { let b = null; for (const h of YJ.hours.filter((h) => h <= last)) for (const n of names) { const c = 100 - rnd(boxRaw(n, 6, h)); if (!Number.isNaN(c) && (!b || c > b.c)) b = { n, h, c }; } return b; };
+    const be = best(PL.coastal, 11), ea = best(Object.keys(PL.places), 9);
+    check("takeaway explains why the charts show it and gives the June plan", (await text("#remember-text")).includes("Why the charts show it:")
+      && (await text("#remember-text")).includes(`the clearest beach morning was ${be.n} at ${HOUR_NAMES[be.h]} (${rnd(be.c / 10)} of 10 days) and the earliest sun was ${ea.n} at ${HOUR_NAMES[ea.h]} (${rnd(ea.c / 10)} of 10 days)`), await text("#remember-text"));
+  }
   check("takeaway numbers come from the data", (await text("#remember-text")).includes(`At 8 AM in June the coast was clear on about ${june8} of 10 days; by 10 AM ${valleys[0]} was clear on ${rnd(valleys[1] / 10)} of 10; in ${MONTH_NAMES[clearestM]} the coast itself was clear on ${rnd((100 - coastCloudy(clearestM + 1, 8)) / 10)} of 10 at 8 AM.`), await text("#remember-text"));
   for (const id of ["s1b", "s2", "s3", "s4", "s5", "s6"]) await yr.locator(`section[aria-labelledby=${id}]`).screenshot({ path: join(SHOTS, `section-${id}-1440.png`) });
   // the hour bar belongs to section 1: pinned while it is on screen, gone when the reader has scrolled past it

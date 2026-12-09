@@ -1,5 +1,6 @@
 // Section 6: the takeaway sentence, every number computed from the full-year data.
-import { $, INLAND, at, hourLabel } from "./app.js";
+import { $, INLAND, COASTAL, PLACES, at, hourLabel } from "./app.js";
+import { clearest as clearestPlan, MORNING_LAST, SUN_BY } from "./planner.js";
 import { meta, cloudy, coastCloudy, clearOf, monthName, argBest, STORY, OF_TEN, daysOfTen } from "./year.js";
 
 const { month: JUNE, earlyHour: EARLY, lateHour: LATE } = STORY;  // the coast at 8 AM, the valleys at 10 AM, both in June
@@ -13,7 +14,15 @@ export function buildRemember() {
   const clearest = meta.months[best(meta.months.map((m) => coastCloudy(m, EARLY)), -1)];   // the coast's clearest month at 8 AM
   const c = outOf(coastCloudy(clearest, EARLY));
   if ([a, b, c].some(Number.isNaN)) throw new Error("no reading for the takeaway");
+  // The same best-plan search as the planner's line, so the ending and the planner can never disagree.
+  const beach = clearestPlan(JUNE, COASTAL, MORNING_LAST), early = clearestPlan(JUNE, Object.keys(PLACES), SUN_BY);
+  if (!beach || !early) throw new Error("no reading for the takeaway");
+  const plan = (b) => `${b.name} at ${hourLabel(b.hour)} (${daysOfTen(b.clear)} of ${OF_TEN} days)`;
   $("remember-text").textContent = `San Diego's gray is a season and a place, not the whole city all year. At ${hourLabel(EARLY)} in ${monthName(JUNE)} the coast was `
     + `clear on about ${a} of ${OF_TEN} days; by ${hourLabel(LATE)} ${valley} was clear on ${b} of ${OF_TEN}; in ${monthName(clearest)} the coast itself `
-    + `was clear on ${c} of ${OF_TEN} at ${hourLabel(EARLY)}. Moving a plan a few miles inland, a few hours later, or to another month changes those odds.`;
+    + `was clear on ${c} of ${OF_TEN} at ${hourLabel(EARLY)}. Moving a plan a few miles inland, a few hours later, or to another month changes those odds.`
+    + ` Why the charts show it: each square on the map is a 2 km patch of ground counted on every day of 2023 to 2025, so the`
+    + ` coast-to-inland pattern is measured where it happens instead of averaged over a city, and the line chart and the month-by-hour`
+    + ` squares read the same counts by hour and by month. For a June trip that means the clearest beach morning was ${plan(beach)}`
+    + ` and the earliest sun was ${plan(early)}; the planner above works it out for any place, month and hour.`;
 }
