@@ -957,6 +957,28 @@ try {
   check("a best plan button opens it in the planner and the map", (await sh.locator("#plan-head").textContent()).startsWith(`${beach10.n}, October, ${HOUR_NAMES[beach10.h]}:`)
     && (await sh.locator("#line-title").textContent()) === `${beach10.n} against the coast`, await sh.locator("#plan-head").textContent());
   check("the address holds the plan", q.get("place") === beach10.n && q.get("month") === "10" && q.get("hour") === String(beach10.h), sh.url());
+  // The flexible list, ranked here with code of its own: every place and hour in October, the plan itself left out
+  const flexTop = (fixMonth, fixHour, fixPlace, on) => {
+    const names = Object.keys(PL.places), out = [];
+    for (const m of on.month ? YJ.months : [fixMonth]) for (const h of on.hour ? YJ.hours : [fixHour]) for (const n of on.place ? names : [fixPlace]) {
+      if (m === fixMonth && h === fixHour && n === fixPlace) continue;
+      const c = clearRaw(n, m, h);
+      if (!Number.isNaN(c)) out.push({ n, m, h, c, o: names.indexOf(n) });
+    }
+    return out.sort((a, b) => b.c - a.c || a.h - b.h || a.m - b.m || a.o - b.o);
+  };
+  const flexLine = (t, cur) => { const g = rnd(t.c / 10) - rnd(cur / 10); return `${t.n}, ${MONTH_NAMES[t.m - 1]}, ${HOUR_NAMES[t.h]}: ${rnd(t.c / 10)} of 10 days clear${g > 0 ? ` (+${g} vs your plan)` : " (about the same as your plan)"}`; };
+  const cur10 = clearRaw(beach10.n, 10, beach10.h), flex10 = flexTop(10, beach10.h, beach10.n, { place: true, hour: true });
+  if (flex10[0].c > cur10) {
+    check("the flexible list ranks every place and hour", JSON.stringify(await sh.locator("#flex-list li").allTextContents()) === JSON.stringify(flex10.slice(0, 3).map((t) => flexLine(t, cur10))), JSON.stringify(await sh.locator("#flex-list li").allTextContents()));
+  } else check("the flexible list says the plan is already the clearest", (await sh.locator("#flex-note").textContent()) === "Your plan is already the clearest of these." && (await sh.locator("#flex-list li").count()) === 0);
+  await sh.locator(".flex-toggles button", { hasText: "Place" }).click();
+  await sh.locator(".flex-toggles button", { hasText: "Month" }).click();
+  const flexHM = flexTop(10, beach10.h, beach10.n, { hour: true, month: true });
+  check("the toggles hold the place and free the month", (await sh.locator(".flex-toggles button", { hasText: "Place" }).getAttribute("aria-pressed")) === "false"
+    && (await sh.locator("#flex-list li").first().textContent()) === flexLine(flexHM[0], cur10), await sh.locator("#flex-list li").first().textContent());
+  await sh.locator("#flex-list li button").first().click();
+  check("a flexible row opens it in the planner", (await sh.locator("#plan-head").textContent()).startsWith(`${flexHM[0].n}, ${MONTH_NAMES[flexHM[0].m - 1]}, ${HOUR_NAMES[flexHM[0].h]}:`), await sh.locator("#plan-head").textContent());
   await sh.goto(`${baseURL}?place=Ramona&month=7&hour=9`, { waitUntil: "networkidle" });
   await sh.waitForSelector("#plan-best:not([hidden])", { timeout: 15000 });
   check("a shared link opens the plan, the map pick and the planner in view", (await sh.locator("#plan-head").textContent()).startsWith("Ramona, July, 9 AM:")

@@ -18,6 +18,13 @@ export function buildPlanner() {
   for (const id of ["plan-place", "season-place"]) {
     $(id).addEventListener("change", (e) => { if (e.target.value !== PICKED) pickPlace(e.target.value); });
   }
+  for (const btn of document.querySelectorAll(".flex-toggles button")) {
+    btn.addEventListener("click", () => {
+      flex[btn.dataset.flex] = !flex[btn.dataset.flex];
+      btn.setAttribute("aria-pressed", flex[btn.dataset.flex]);
+      flexible();
+    });
+  }
   onPlan(update);
   onPick(update);
   update();
@@ -73,6 +80,7 @@ function update() {
   }
 
   bestPlan(month);
+  flexible();
 
   // By hour
   const hourRows = meta.hours.map((h) => ({ key: h, label: hourLabel(h), clear: clearAt(month, h, here), on: h === hour, set: () => setPlan({ hour: h }) }));
@@ -124,6 +132,57 @@ function bestPlan(month) {
   if (el.dataset.key === key) return;
   el.dataset.key = key;
   el.replaceChildren(...parts);
+}
+
+// "I'm flexible": what the reader may change; the rest of the plan is held fixed. Matches the toggles' aria-pressed in index.html.
+const flex = { place: true, hour: true, month: false };
+const FLEX_TOP = 3;  // how many alternatives to list
+
+/** Every plan that changes only what is flexible, with a reading, clearest first; on a tie the earlier hour, then the
+ *  earlier month, then the place order. The plan itself is left out. A map cell with Place fixed is ranked as that cell. */
+export function alternatives(month, hour, pick, on) {
+  const names = Object.keys(PLACES);
+  const places = on.place ? names.map((n) => ({ name: n, cell: at(n) })) : [{ name: pick.name, cell: pick }];
+  const out = [];
+  for (const m of on.month ? meta.months : [month]) {
+    for (const h of on.hour ? meta.hours : [hour]) {
+      for (const p of places) {
+        if (m === month && h === hour && p.name === pick.name && (p.name || p.cell === pick)) continue;
+        const c = clearAt(m, h, p.cell);
+        if (!Number.isNaN(c)) out.push({ ...p, month: m, hour: h, clear: c, order: p.name ? names.indexOf(p.name) : 0 });
+      }
+    }
+  }
+  return out.sort((a, b) => b.clear - a.clear || a.hour - b.hour || a.month - b.month || a.order - b.order);
+}
+
+/** The flexible list: up to three alternatives, each a button that opens it, with its gain over the plan in days of ten. */
+function flexible() {
+  const { month, hour } = plan, here = state.pick, now = clearAt(month, hour, here);
+  const list = $("flex-list"), note = $("flex-note");
+  const any = flex.place || flex.hour || flex.month;
+  const top = any ? alternatives(month, hour, here, flex).slice(0, FLEX_TOP) : [];
+  const best = !Number.isNaN(now) && top.length > 0 && top[0].clear <= now;
+  // Rebuilt only when the list changes, so a keyboard user's focus on one of its buttons survives other updates.
+  const key = JSON.stringify([month, hour, placeName(), here.i, here.j, flex, best ? null : top.map((t) => [t.name, t.month, t.hour, t.clear])]);
+  if (list.dataset.key === key) return;
+  list.dataset.key = key;
+  note.hidden = any && top.length > 0 && !best;
+  setText(note, !any ? "Turn on Place, Hour or Month to see other plans." : best ? "Your plan is already the clearest of these." : "No other plan here has a reading.");
+  list.hidden = !note.hidden;
+  list.replaceChildren(...(note.hidden ? top : []).map((t) => {
+    const li = document.createElement("li"), btn = document.createElement("button"), what = document.createElement("span");
+    const k = daysOfTen(t.clear), gain = Number.isNaN(now) ? null : k - daysOfTen(now);
+    btn.type = "button";
+    btn.className = "plan-go flex-go";
+    what.className = "what";
+    what.textContent = `${t.name ?? PICKED}, ${monthName(t.month)}, ${hourLabel(t.hour)}`;
+    const vs = gain === null ? "" : gain > 0 ? ` (+${gain} vs your plan)` : " (about the same as your plan)";
+    btn.append(what, `: ${k} of ${OF_TEN} days clear${vs}`);
+    btn.addEventListener("click", () => { if (t.name && t.name !== state.pick.name) pickPlace(t.name); setPlan({ month: t.month, hour: t.hour }); });
+    li.append(btn);
+    return li;
+  }));
 }
 
 function caption(id, rows, text) {
