@@ -931,6 +931,39 @@ try {
     && marRects.find((r) => r.col === hovNever && r.hour === 8).fill === "url(#hatch-hov)" && (await never.locator("#hov-caption").textContent()) === "Not enough scans to say."
     && ((await never.locator("#hov-chart .burn-line").getAttribute("d")).match(/M/g) || []).length === 2, marSteps.join(","));
   await never.close();
+  // The best plan line and the plan in the address (both computed here with code of its own)
+  const clearRaw = (n, m, h) => 100 - rnd(boxRaw(n, m, h));
+  const bestOf = (m, names, last) => { let b = null; for (const h of YJ.hours.filter((h) => h <= last)) for (const n of names) { const c = clearRaw(n, m, h); if (!Number.isNaN(c) && (!b || c > b.c)) b = { n, h, c }; } return b; };
+  const bestLine = (m) => { const a = bestOf(m, PL.coastal, 11), e = bestOf(m, Object.keys(PL.places), 9);
+    return `In ${MONTH_NAMES[m - 1]}, the best beach morning: ${a.n} at ${HOUR_NAMES[a.h]}, ${rnd(a.c / 10)} in 10. For sun by 9 AM: ${e.n} at ${HOUR_NAMES[e.h]}, ${rnd(e.c / 10)} in 10.`; };
+  const sh = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  sh.on("pageerror", (e) => errors.push(`share page: ${e}`));
+  sh.on("console", (m) => { if (m.type() === "error") errors.push(`share page: ${m.text()}`); });
+  await sh.goto(baseURL, { waitUntil: "networkidle" });
+  await sh.waitForSelector("#plan-best:not([hidden])", { timeout: 15000 });
+  check("the best plan line for June", (await sh.locator("#plan-best").textContent()) === bestLine(6), await sh.locator("#plan-best").textContent());
+  check("the page address is untouched until the reader changes something", new URL(sh.url()).search === "");
+  await sh.selectOption("#plan-month", "10");
+  check("the best plan line follows the month", (await sh.locator("#plan-best").textContent()) === bestLine(10), await sh.locator("#plan-best").textContent());
+  const beach10 = bestOf(10, PL.coastal, 11);
+  await sh.locator("#plan-best .plan-go").first().click();
+  const q = new URL(sh.url()).searchParams;
+  check("a best plan button opens it in the planner and the map", (await sh.locator("#plan-head").textContent()).startsWith(`${beach10.n}, October, ${HOUR_NAMES[beach10.h]}:`)
+    && (await sh.locator("#line-title").textContent()) === `${beach10.n} against the coast`, await sh.locator("#plan-head").textContent());
+  check("the address holds the plan", q.get("place") === beach10.n && q.get("month") === "10" && q.get("hour") === String(beach10.h), sh.url());
+  await sh.goto(`${baseURL}?place=Ramona&month=7&hour=9`, { waitUntil: "networkidle" });
+  await sh.waitForSelector("#plan-best:not([hidden])", { timeout: 15000 });
+  check("a shared link opens the plan, the map pick and the planner in view", (await sh.locator("#plan-head").textContent()).startsWith("Ramona, July, 9 AM:")
+    && (await sh.locator("#line-title").textContent()) === "Ramona against the coast" && (await sh.locator("#heat-place-title").textContent()) === "Ramona"
+    && (await sh.evaluate(() => { const r = document.getElementById("plan-place").getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; })), await sh.locator("#plan-head").textContent());
+  await sh.goto(`${baseURL}?cell=20,60&month=1&hour=8`, { waitUntil: "networkidle" });
+  await sh.waitForSelector("#plan-best:not([hidden])", { timeout: 15000 });
+  check("a shared link can name a map cell", (await sh.locator("#plan-place").inputValue()) === "Picked cell" && (await sh.locator("#plan-head").textContent()).startsWith("Picked cell, January, 8 AM:"));
+  await sh.goto(`${baseURL}?place=%3Cimg%20src%3Dx%20onerror%3Dalert(1)%3E&cell=999,1&month=13&hour=99`, { waitUntil: "networkidle" });
+  await sh.waitForSelector("#plan-best:not([hidden])", { timeout: 15000 });
+  check("an address with unknown values opens the page as usual", (await sh.locator("#plan-head").textContent()).startsWith("El Cajon, June, 10 AM:")
+    && (await sh.evaluate(() => scrollY)) === 0 && (await sh.locator("#plan-best img, #plan-head img").count()) === 0);
+  await sh.close();
   // the layers are slower than the year data: the year sections draw first and the layers parts appear when they arrive
   const late = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   late.on("pageerror", (e) => errors.push(`late page: ${e}`));

@@ -1,12 +1,15 @@
 // Section 5: pick a place, a month and an hour, and see how often the sky was clear (100 minus the share cloudy).
 /* global d3 */
-import { $, hourLabel, pct, state, PLACES, PICKED, at, pickPlace, onPick, setText } from "./app.js";
+import { $, hourLabel, pct, state, PLACES, COASTAL, PICKED, at, pickPlace, onPick, setText } from "./app.js";
 import { meta, hasLayers, lowShare, groundF, cloudy, clearOf, monthName, monthShort, plan, setPlan, onPlan, argBest, placeName, daysOfTen, splitDays, OF_TEN, NO_READING } from "./year.js";
 
 // Each small chart is one row per option: a label, then the bar or dot, then its value and, for the best row, "Best: ...".
 const CHART = { w: 340, row: 22, top: 4, bar: 14, track: 110 };
 const RING = 2;  // the focus ring's stroke width in style.css
 const LABEL_W = { hour: 54, month: 46, place: 114 };  // widths of the row labels, in chart units
+// The best plan line: the clearest beach and hour before noon, and the clearest place by an early hour, for the month shown.
+const MORNING_LAST = 11;  // "a morning at the beach" is 8 to 11 AM
+const SUN_BY = 9;         // "sun by 9 AM": the earliest plan most people would make
 const SPLIT_INTRO = "It is not a forecast. The ten marks split cloudy days into the low marine layer and higher cloud.";  // replaces the intro's last sentence when the layers loaded
 
 export function buildPlanner() {
@@ -69,6 +72,8 @@ function update() {
     setText($("plan-ground"), Number.isNaN(ground) ? NO_GROUND : `Ground on clear days at this hour: about ${ground} degrees F.`);
   }
 
+  bestPlan(month);
+
   // By hour
   const hourRows = meta.hours.map((h) => ({ key: h, label: hourLabel(h), clear: clearAt(month, h, here), on: h === hour, set: () => setPlan({ hour: h }) }));
   chart("plan-by-hour", hourRows, "hour", (best) => `Best: ${hourLabel(best.key)}`, "bar");
@@ -82,6 +87,43 @@ function update() {
   const monthRows = meta.months.map((m) => ({ key: m, label: monthShort(m), clear: clearAt(m, hour, here), on: m === month, set: () => setPlan({ month: m }) }));
   chart("plan-by-month", monthRows, "month", (best) => `Best: ${monthName(best.key)}`, "bar");
   caption("plan-by-month-caption", monthRows, (b) => `Best month for ${place} at ${hourLabel(hour)}: ${monthName(b.key)}, ${pct(b.clear)}.`);
+}
+
+/** The clearest (place, hour) of the given places up to the last hour, earliest hour first on a tie, or null with no reading. */
+function clearest(month, names, lastHour) {
+  let best = null;
+  for (const h of meta.hours.filter((h) => h <= lastHour)) {
+    for (const n of names) {
+      const c = clearAt(month, h, at(n));
+      if (!Number.isNaN(c) && (!best || c > best.clear)) best = { name: n, hour: h, clear: c };
+    }
+  }
+  return best;
+}
+/** "In June, the best beach morning: X at 11 AM, 5 in 10. For sun by 9 AM: Y at 9 AM, 8 in 10." Each place and hour is a
+ *  button that opens it in the planner. Hidden when neither half has a reading. The sentence depends only on the month
+ *  (not the pick or the planner hour), which is what its cache key below relies on. */
+function bestPlan(month) {
+  const beach = clearest(month, COASTAL, MORNING_LAST), early = clearest(month, Object.keys(PLACES), SUN_BY);
+  const el = $("plan-best");
+  el.hidden = !beach && !early;
+  if (el.hidden) return;
+  const go = (b) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "plan-go";
+    btn.textContent = `${b.name} at ${hourLabel(b.hour)}`;
+    btn.addEventListener("click", () => { pickPlace(b.name); setPlan({ hour: b.hour }); });
+    return btn;
+  };
+  const parts = [];
+  if (beach) parts.push(`In ${monthName(month)}, the best beach morning: `, go(beach), `, ${daysOfTen(beach.clear)} in ${OF_TEN}.`);
+  if (early) parts.push(`${beach ? " " : ""}For sun by ${hourLabel(SUN_BY)}: `, go(early), `, ${daysOfTen(early.clear)} in ${OF_TEN}.`);
+  // Rebuilt only when the sentence changes, so a keyboard user's focus on one of its buttons survives other updates.
+  const key = JSON.stringify([month, beach, early]);
+  if (el.dataset.key === key) return;
+  el.dataset.key = key;
+  el.replaceChildren(...parts);
 }
 
 function caption(id, rows, text) {

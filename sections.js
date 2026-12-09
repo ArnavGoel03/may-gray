@@ -10,11 +10,13 @@ import { buildPlanner, showPlannerLayers } from "./planner.js";
 import { buildLayers } from "./layers.js";
 import { buildRemember } from "./remember.js";
 import { buildHook, hideHook } from "./hook.js";
+import { applySharedPlan, trackSharedPlan, showPlanner } from "./share.js";
 
 export async function start() {
   try {
     const { layersReady } = await loadYear();
     showYearBodies();  // before drawing: label placement measures text, which needs the sections laid out
+    const shared = applySharedPlan();  // a plan in the address sets the pick and the planner before anything is drawn
     buildBurn();
     buildHov();
     buildSeason();
@@ -24,6 +26,8 @@ export async function start() {
     buildHook();
     fitChartText();
     setYearStatus(null);
+    trackSharedPlan();
+    if (shared) showPlanner();
     // The layers are optional and slower than the year data: their parts appear when they arrive, and never delay the rest.
     layersReady.then(() => { buildLayers(); showPlannerLayers(); fitChartText(); }).catch((err) => console.error(err));
   } catch (err) {

@@ -320,6 +320,11 @@ export function pickPlace(name) {
   hideTip();  // a reading left from an earlier cell tap would otherwise be redrawn by render()
   choose({ name, ...at(name) });
 }
+/** Picks one grid cell with no name, as a click on the map does (a shared link can name a cell). */
+export function pickCell(i, j) {
+  hideTip();
+  choose({ i, j });
+}
 // The pick is shared: the map, the line chart and the full-year sections all follow it.
 const pickListeners = [];
 export function onPick(fn) { pickListeners.push(fn); }
