@@ -104,7 +104,8 @@
           <figcaption id="burn-caption" aria-live="polite"></figcaption>
         </figure>
       </div>
-      <p class="prose">Each square is colored by the first hour, from 8 AM on, when it was clear on more than half the days of the month you pick. Lighter means earlier. All three years, 2023 to 2025, are counted together.</p>
+      <p class="prose">Each square is colored by the first hour, from 8 AM on, when it was clear on more than half the days of the month you pick: lighter means earlier.</p>
+      <details class="method"><summary>More on this chart</summary><p>All three years, 2023 to 2025, are counted together.</p></details>
     </section>
 
     <section class="step" aria-labelledby="s2">
@@ -122,7 +123,8 @@
           <figcaption id="season-caption" aria-live="polite"></figcaption>
         </figure>
       </div>
-      <p class="prose">The first map covers May and June. Across the whole year the picture changes. Each square above is one month at one hour: darker means cloudy on more days, counting all three years, 2023 to 2025, together. Choose a place here, or click one on the map, to set it against the coast.</p>
+      <p class="prose">Each square is one month at one hour: darker means cloudy on more days.</p>
+      <details class="method"><summary>More on this chart</summary><p>The first map covers May and June; this one covers the whole year, counting all three years, 2023 to 2025, together. Choose a place above, or click one on the map, to set it against the coast.</p></details>
     </section>
 
     <section class="step" aria-labelledby="s3">
@@ -143,14 +145,17 @@
           <figcaption id="strip-caption" aria-live="polite"></figcaption>
         </figure>
       </div>
-      <p class="prose">Averages hide single days. Each thin bar is one day, from 1 January 2023 to 31 December 2025. Darker means more of that day, between 8 AM and 4 PM, was cloudy.</p>
+      <p class="prose">Each thin bar is one day, from 1 January 2023 to 31 December 2025: darker means more of that day, between 8 AM and 4 PM, was cloudy.</p>
+      <details class="method"><summary>More on this chart</summary><p>Averages hide single days, so this chart shows every one of them, in one row per year.</p></details>
     </section>
 
     <section class="step" aria-labelledby="s4">
       <h2 id="s4"><span class="num">5</span> Why it happens</h2>
-      <p class="prose">In late spring the ocean off San Diego is still cold while the land warms quickly. Air resting on the cold water is cool and damp, and a layer of warmer air sits above it like a lid. Low cloud forms under that lid and drifts ashore overnight.</p>
-      <p class="prose">After sunrise the land heats the air from below, and the cloud thins from its inland edge back towards the beach. That is the retreat the first map shows, and it is why a valley clears hours before the coast.</p>
-      <p class="prose">Winter cloud is different. It arrives with storms that cover the coast and the valleys alike, so October to December show almost no gap between them; in February and March the valleys still clear two to three hours sooner.</p>
+      <ol class="why-steps">
+        <li><strong>Cold ocean, warm land.</strong> In late spring the ocean off San Diego is still cold while the land warms quickly, so cool, damp air rests on the water under a lid of warmer air, and low cloud forms under that lid and drifts ashore overnight.</li>
+        <li><strong>The sun burns it back from inland.</strong> After sunrise the land heats the air from below and the cloud thins from its inland edge back towards the beach: that is the retreat the first map shows, and why a valley clears hours before the coast.</li>
+        <li><strong>Winter cloud is different.</strong> It arrives with storms that cover the coast and the valleys alike, so October to December show almost no gap between them, while in February and March the valleys still clear two to three hours sooner.</li>
+      </ol>
       <div class="why-pair">
       <div class="hov-col">
         <p class="status year-status">Loading the full-year data.</p>
@@ -244,7 +249,7 @@
     <section class="step" aria-labelledby="s6">
       <h2 id="s6">What to remember</h2>
       <p class="status year-status">Loading the full-year data.</p>
-      <p class="prose year-body" id="remember-text" hidden></p>
+      <div class="remember year-body" id="remember-text" hidden></div>  <!-- filled by remember.js: the takeaway line, then short lines -->
     </section>
   </main>
 

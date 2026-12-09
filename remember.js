@@ -18,11 +18,20 @@ export function buildRemember() {
   const beach = clearestPlan(JUNE, COASTAL, MORNING_LAST), early = clearestPlan(JUNE, Object.keys(PLACES), SUN_BY);
   if (!beach || !early) throw new Error("no reading for the takeaway");
   const plan = (b) => `${b.name} at ${hourLabel(b.hour)} (${daysOfTen(b.clear)} of ${OF_TEN} days)`;
-  $("remember-text").textContent = `San Diego's gray is a season and a place, not the whole city all year. At ${hourLabel(EARLY)} in ${monthName(JUNE)} the coast was `
-    + `clear on about ${a} of ${OF_TEN} days; by ${hourLabel(LATE)} ${valley} was clear on ${b} of ${OF_TEN}; in ${monthName(clearest)} the coast itself `
-    + `was clear on ${c} of ${OF_TEN} at ${hourLabel(EARLY)}. Moving a plan a few miles inland, a few hours later, or to another month changes those odds.`
-    + ` Why the charts show it: each square on the map is a 2 km patch of ground counted on every day of 2023 to 2025, so the`
-    + ` coast-to-inland pattern is measured where it happens instead of averaged over a city, and the line chart and the month-by-hour`
-    + ` squares read the same counts by hour and by month. For a June trip that means the clearest beach morning was ${plan(beach)}`
-    + ` and the earliest sun was ${plan(early)}; the planner above works it out for any place, month and hour.`;
+  // The takeaway as one big line, then short lines; the method note waits in a details. Every number is computed above.
+  const line = (cls, text) => { const el = document.createElement("p"); el.className = cls; el.textContent = text; return el; };
+  const why = document.createElement("details");
+  why.className = "method";
+  why.append(Object.assign(document.createElement("summary"), { textContent: "More on these charts" }),
+    line("", "Why the charts show it: each square on the map is a 2 km patch of ground counted on every day of 2023 to 2025, so the"
+      + " coast-to-inland pattern is measured where it happens instead of averaged over a city, and the line chart and the month-by-hour"
+      + " squares read the same counts by hour and by month."));
+  $("remember-text").replaceChildren(
+    line("finding", "San Diego's gray is a season and a place, not the whole city all year."),
+    line("prose", `At ${hourLabel(EARLY)} in ${monthName(JUNE)} the coast was clear on about ${a} of ${OF_TEN} days; by ${hourLabel(LATE)} ${valley} `
+      + `was clear on ${b} of ${OF_TEN}; in ${monthName(clearest)} the coast itself was clear on ${c} of ${OF_TEN} at ${hourLabel(EARLY)}.`),
+    line("prose", "Moving a plan a few miles inland, a few hours later, or to another month changes those odds."),
+    line("prose", `For a June trip that means the clearest beach morning was ${plan(beach)} and the earliest sun was ${plan(early)}; `
+      + "the planner above works it out for any place, month and hour."),
+    why);
 }

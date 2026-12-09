@@ -170,7 +170,7 @@ h2 {
 }
 .views { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: var(--gap); align-items: start; }
 figure { margin: 0; padding: var(--pad); background: var(--panel); border-radius: var(--r-lg); }  /* white on the gray page, no shadow */
-figcaption { margin-top: 10px; font-size: 0.9rem; line-height: 1.5; color: var(--ink-soft); text-wrap: pretty; }
+figcaption { margin-top: 10px; font-size: 1em; line-height: 1.47; color: var(--ink); max-width: var(--measure); text-wrap: pretty; }  /* the reading: body size and ink, never small grey */
 svg { display: block; width: 100%; height: auto; --fs-floor: calc(var(--fs-chart-min) * var(--k, 1)); }  /* --k: drawing units per screen px, set by app.js, so the floor is in drawing units */
 
 /* Continuous (squircle) corners on every rounded box, as on Apple's pages; a browser without corner-shape keeps plain round
@@ -247,7 +247,14 @@ figure h3 { margin: 0 0 8px; font-size: 1.05rem; line-height: 1.3; text-wrap: ba
 
 /* Full-year sections */
 .prose { margin: 0 0 12px; max-width: var(--measure); text-wrap: pretty; }
-.year-body + .prose { margin-top: var(--gap); max-width: calc(var(--measure) * 0.8); font-size: 0.98rem; color: var(--ink-soft); }  /* explanation after the chart: narrower and quieter than the finding */
+.year-body + .prose { margin-top: var(--gap); color: var(--ink); }  /* the one reading line after the chart: body size, so it gets read */
+.prose + .method { margin-bottom: 0; }
+.why-steps { margin: 0 0 var(--gap); padding-left: 1.6em; max-width: var(--measure); }
+.why-steps li { margin: 0 0 10px; padding-left: 4px; text-wrap: pretty; }
+.why-steps li::marker { font-family: var(--font-display); font-weight: 700; color: var(--muted); }
+.why-steps strong { color: var(--ink); }
+.remember .finding { margin-bottom: 12px; font-size: clamp(1.5rem, 1.1rem + 1.2vw, 2rem); font-weight: 700; color: var(--ink); line-height: 1.2; }
+.remember .prose { margin-bottom: 8px; }
 .step > .status { margin: 0 0 12px; }
 .field { display: inline-flex; flex-direction: column; gap: 4px; margin: 0 var(--gap) 12px 0; font-size: 0.85rem; font-weight: 600; color: var(--ink-soft); }
 select {

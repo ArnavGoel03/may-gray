@@ -769,7 +769,8 @@ try {
   const burnFills = () => yr.$$eval("#burn .cells rect", (rs) => rs.map((r) => r.getAttribute("fill")));
   const swatches = await yr.$$eval("#burn-scale rect", (rs) => rs.map((r) => r.getAttribute("fill")));
   const legendText = await yr.$$eval("#burn-scale text", (ts) => ts.map((t) => t.textContent));  // the first line of each name, then the second
-  check("the burn-off paragraph", (await text("section[aria-labelledby=s1b] .prose")) === "Each square is colored by the first hour, from 8 AM on, when it was clear on more than half the days of the month you pick. Lighter means earlier. All three years, 2023 to 2025, are counted together.");
+  check("the burn-off paragraph", (await text("section[aria-labelledby=s1b] .prose")) === "Each square is colored by the first hour, from 8 AM on, when it was clear on more than half the days of the month you pick: lighter means earlier.");
+  check("the burn-off details keep the years note", (await text("section[aria-labelledby=s1b] .method p")) === "All three years, 2023 to 2025, are counted together.");
   // The guess-first hook: choices enabled once the year data loads; a pick reveals the answer read from the data
   const hookBtns = yr.locator("#hook button");
   check("the hook offers three enabled choices", (await hookBtns.count()) === 3 && (await hookBtns.evaluateAll((bs) => bs.every((b) => !b.disabled))) && (await yr.locator("#hook-answer").isHidden()));
