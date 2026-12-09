@@ -196,7 +196,7 @@ function clearBy(month, here, place) {
     : best ? `In ${monthName(month)}, ${place} is never clear on ${CLEAR_BY_DAYS} of ${OF_TEN} days; its best hour is ${hourLabel(best.h)}, about ${best.k} of ${OF_TEN}.` : "");
 }
 
-/** Gray mode's "clear by when": "In June, El Cajon stays gray on 6 or more of 10 days until 11 AM.", the last hour of the
+/** Gray mode's "clear by when": "In June, El Cajon stays gray on 6 or more of 10 days through 11 AM.", the last hour of the
  *  unbroken run of such hours from the first hour of the day; empty when the first hour is not that gray or has no reading. */
 function grayUntil(month, here, place) {
   let last = null;
@@ -205,7 +205,7 @@ function grayUntil(month, here, place) {
     if (Number.isNaN(c) || grayDays(c) < CLEAR_BY_DAYS) break;
     last = h;
   }
-  setText($("plan-by-when"), last === null ? "" : `In ${monthName(month)}, ${place} stays gray on ${CLEAR_BY_DAYS} or more of ${OF_TEN} days until ${hourLabel(last)}.`);
+  setText($("plan-by-when"), last === null ? "" : `In ${monthName(month)}, ${place} stays gray on ${CLEAR_BY_DAYS} or more of ${OF_TEN} days through ${hourLabel(last)}.`);
 }
 
 /** Every unmasked map cell whose center is within km of the pick (a named place's own point, else its cell's center),

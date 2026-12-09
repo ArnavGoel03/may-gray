@@ -1087,7 +1087,7 @@ try {
     : (await sh.locator("#flex-note").textContent()) === "Your plan is already the grayest of these.", `${(await sh.locator("#flex-list li").allTextContents())[0]} want ${JSON.stringify(gt)}`);
   let ecGray = null;
   for (const h of YJ.hours) { const c = clearRaw("El Cajon", 6, h); if (Number.isNaN(c) || 10 - rnd(c / 10) < 6) break; ecGray = h; }
-  check("Gray says how long El Cajon stays gray", (await sh.locator("#plan-by-when").textContent()) === (ecGray === null ? "" : `In June, El Cajon stays gray on 6 or more of 10 days until ${HOUR_NAMES[ecGray]}.`), await sh.locator("#plan-by-when").textContent());
+  check("Gray says how long El Cajon stays gray", (await sh.locator("#plan-by-when").textContent()) === (ecGray === null ? "" : `In June, El Cajon stays gray on 6 or more of 10 days through ${HOUR_NAMES[ecGray]}.`), await sh.locator("#plan-by-when").textContent());
   await sh.locator(".pref-toggles button", { hasText: "Sun" }).click();
   check("Sun brings the best plan line back", (await sh.locator("#plan-best").textContent()) === bestLine(6) && ((await sh.locator("#flex-list li").allTextContents())[0] ?? "").includes("days clear"), await sh.locator("#plan-best").textContent());
   await sh.close();
