@@ -949,6 +949,11 @@ try {
   await sh.waitForSelector("#plan-best:not([hidden])", { timeout: 15000 });
   check("the best plan line for June", (await sh.locator("#plan-best").textContent()) === bestLine(6), await sh.locator("#plan-best").textContent());
   check("the page address is untouched until the reader changes something", new URL(sh.url()).search === "");
+  // "Clear by when" for the opening plan (El Cajon in June), computed here: the first hour clear on 6 or more of 10 days
+  const ecJune = YJ.hours.map((h) => ({ h, c: clearRaw("El Cajon", 6, h) })).filter((r) => !Number.isNaN(r.c)), ecFirst = ecJune.find((r) => rnd(r.c / 10) >= 6);
+  const ecBest = ecJune.reduce((b, r) => (!b || r.c > b.c ? r : b), null);
+  check("clear by when", (await sh.locator("#plan-by-when").textContent()) === (ecFirst ? `In June, El Cajon is clear on 6 or more of 10 days from ${HOUR_NAMES[ecFirst.h]}.`
+    : `In June, El Cajon is never clear on 6 of 10 days; its best hour is ${HOUR_NAMES[ecBest.h]}, about ${rnd(ecBest.c / 10)} of 10.`), await sh.locator("#plan-by-when").textContent());
   await sh.selectOption("#plan-month", "10");
   check("the best plan line follows the month", (await sh.locator("#plan-best").textContent()) === bestLine(10), await sh.locator("#plan-best").textContent());
   const beach10 = bestOf(10, PL.coastal, 11);

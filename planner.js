@@ -10,6 +10,8 @@ const LABEL_W = { hour: 54, month: 46, place: 114 };  // widths of the row label
 // The best plan line: the clearest beach and hour before noon, and the clearest place by an early hour, for the month shown.
 export const MORNING_LAST = 11;  // "a morning at the beach" is 8 to 11 AM
 export const SUN_BY = 9;         // "sun by 9 AM": the earliest plan most people would make
+// "Clear by when": the first hour clear on at least this many of 10 days, better than even odds and so worth planning around.
+export const CLEAR_BY_DAYS = 6;
 const SPLIT_INTRO = "It is not a forecast. The ten marks split cloudy days into the low marine layer and higher cloud.";  // replaces the intro's last sentence when the layers loaded
 
 export function buildPlanner() {
@@ -81,6 +83,7 @@ function update() {
 
   bestPlan(month);
   flexible();
+  clearBy(month, here, place);
 
   // By hour
   const hourRows = meta.hours.map((h) => ({ key: h, label: hourLabel(h), clear: clearAt(month, h, here), on: h === hour, set: () => setPlan({ hour: h }) }));
@@ -154,6 +157,15 @@ export function alternatives(month, hour, pick, on) {
     }
   }
   return out.sort((a, b) => b.clear - a.clear || a.hour - b.hour || a.month - b.month || a.order - b.order);
+}
+
+/** "In June, Ramona is clear on 6 or more of 10 days from 9 AM.", or the best hour and its odds when no hour reaches it. */
+function clearBy(month, here, place) {
+  const rows = meta.hours.map((h) => ({ h, k: daysOfTen(clearAt(month, h, here)), clear: clearAt(month, h, here) })).filter((r) => !Number.isNaN(r.clear));
+  const first = rows.find((r) => r.k >= CLEAR_BY_DAYS);
+  const best = rows.reduce((b, r) => (!b || r.clear > b.clear ? r : b), null);  // earliest hour on a tie
+  setText($("plan-by-when"), first ? `In ${monthName(month)}, ${place} is clear on ${CLEAR_BY_DAYS} or more of ${OF_TEN} days from ${hourLabel(first.h)}.`
+    : best ? `In ${monthName(month)}, ${place} is never clear on ${CLEAR_BY_DAYS} of ${OF_TEN} days; its best hour is ${hourLabel(best.h)}, about ${best.k} of ${OF_TEN}.` : "");
 }
 
 /** The flexible list: up to three alternatives, each a button that opens it, with its gain over the plan in days of ten. */
