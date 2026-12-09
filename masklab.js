@@ -1,14 +1,18 @@
 // "Tune the filter yourself": the hatched-cell rule of scripts/export_data.py, rerun live in the browser on the grid
 // before any cell was blanked (data/unmasked.bin, written by scripts/export_unmasked.py). Built the first time the
-// "How this was counted" note under the first map is opened, so the page's load is unchanged.
+// lab, under the first chapter, nears the screen, so the page's load is unchanged.
 import { $, binColor, hourLabel, drawMapBase, setText, data, state } from "./app.js";
 
 const NB = 2;                  // a 5 x 5 window around each cell, centre excluded: the rule's neighbours
 const PAGE = { pts: 20, hours: 3 };  // the values the page uses (OUTLIER_PTS and OUTLIER_MIN_HOURS in export_data.py)
 const WAIT_MS = 100, WAIT_TRIES = 150;  // the lab can be opened before app.js has the cloud data: wait up to 15 s for it
 
-const details = $("mask-lab")?.closest("details");
-details?.addEventListener("toggle", () => { if (details.open && !built) build(); });
+// Built when the lab comes within a screen of view, so the page's first load is unchanged.
+const LAB_MARGIN = "600px";
+const labEl = $("mask-lab");
+if (labEl) new IntersectionObserver((entries, obs) => {
+  if (entries.some((e) => e.isIntersecting) && !built) { obs.disconnect(); build(); }
+}, { rootMargin: LAB_MARGIN }).observe(labEl);
 let built = false;
 
 /** The median of a list of numbers, as numpy's nanmedian takes it: the mean of the middle two for an even count. */

@@ -314,8 +314,8 @@ try {
   // The filter lab in "How this was counted": nothing fetched until opened, then the rule rerun live. Expected counts are
   // computed here from data/unmasked.bin with code of its own, and the default must equal cloud.json's masked list.
   const labFetched = () => page.evaluate(() => performance.getEntriesByType("resource").some((e) => e.name.includes("unmasked.bin")));
-  check("filter lab data not fetched before the note is opened", !(await labFetched()));
-  await page.locator("#mask-lab").locator("xpath=ancestor::details").locator("summary").click();
+  check("filter lab is visible without opening a menu", (await page.locator("#mask-lab").locator("xpath=ancestor::details").count()) === 0);
+  await page.locator("#mask-lab").scrollIntoViewIfNeeded();
   await page.waitForSelector("#mask-lab[data-ready]", { timeout: 10000 });
   const labCount = async () => +(await page.locator("#lab-count").textContent()).match(/^(\d+) squares left out/)?.[1];
   const labText = await page.locator("#lab-count").textContent();

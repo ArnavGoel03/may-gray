@@ -425,7 +425,6 @@ html.bar-static .timebar { position: static; }
 .method p { margin: 6px 0 0; text-wrap: pretty; }
 
 /* "Tune the filter yourself" in section 1's method note (masklab.js) */
-.mask-lab { margin: 12px 0 0; }
 .lab-title { margin: 0 0 6px; font-weight: 600; color: var(--ink); }
 .lab-controls { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0 var(--gap); }
 .lab-controls .field { margin-right: 0; font-weight: 500; }
@@ -436,3 +435,5 @@ html.bar-static .timebar { position: static; }
 #lab-map .coast-halo { fill: none; stroke: var(--halo); stroke-width: 3.2; stroke-opacity: 0.55; stroke-linejoin: round; }
 #lab-map .coast { fill: none; stroke: var(--ink); stroke-width: 1.2; stroke-linejoin: round; }
 .lab-count { margin: 8px 0 0; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
+.mask-lab { margin: calc(var(--gap) * 2) 0 0; }
+.lab-lead { max-width: var(--measure); color: var(--ink-soft); text-wrap: pretty; margin: 4px 0 12px; }
