@@ -24,7 +24,34 @@ Object.assign(PL.places, PL.landmarks);  // the page treats landmarks as places 
 // Cloud top height and ground temperature planes, read here with code of its own: plane after plane, laid out like year.bin.
 const LB = new Uint8Array(await readFile(join(ROOT, "data", "layers.bin")));
 const LJ = JSON.parse(await readFile(join(ROOT, "data", "layers.json"), "utf8"));
-const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+// The grid before any cell was blanked (whole percent, Uint8 [hour][lat][lon]) and the page's mask, for the filter lab.
+const UB = new Uint8Array(await readFile(join(ROOT, "data", "unmasked.bin")));
+const UJ = JSON.parse(await readFile(join(ROOT, "data", "unmasked.json"), "utf8"));
+const CLOUD = JSON.parse(await readFile(join(ROOT, "data", "cloud.json"), "utf8"));
+/** How many cells the hatched-cell rule leaves out: |share - median of the 5 x 5 neighbours with a value| > pts at
+ *  minHours or more hours. */
+function labExpected(pts, minHours) {
+  const { nlat, nlon, noValue } = UJ;
+  let count = 0;
+  for (let i = 0; i < nlat; i++) for (let j = 0; j < nlon; j++) {
+    let off = 0;
+    UJ.hours.forEach((_, h) => {
+      const at = (a, b) => UB[(h * nlat + a) * nlon + b];
+      if (at(i, j) === noValue) return;
+      const nb = [];
+      for (let a = i - 2; a <= i + 2; a++) for (let b = j - 2; b <= j + 2; b++) {
+        if ((a !== i || b !== j) && a >= 0 && a < nlat && b >= 0 && b < nlon && at(a, b) !== noValue) nb.push(at(a, b));
+      }
+      if (!nb.length) return;
+      nb.sort((x, y) => x - y);
+      const n = nb.length, med = n % 2 ? nb[(n - 1) / 2] : (nb[n / 2 - 1] + nb[n / 2]) / 2;
+      if (Math.abs(at(i, j) - med) > pts) off++;
+    });
+    if (off >= minHours) count++;
+  }
+  return count;
+}
+const MONTH_NAMES =["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const HOUR_NAMES = Object.fromEntries(YJ.hours.map((h) => [h, h === 12 ? "noon" : `${h % 12 || 12} ${h < 12 ? "AM" : "PM"}`]));
 const FULL_YEAR_FAILED = "The full-year data could not be loaded. Reload to try again.";
 const mean = (xs) => xs.reduce((a, b) => a + b, 0) / xs.length;
@@ -283,6 +310,27 @@ try {
   await page.mouse.click(tick.x + tick.width / 2, now.y + now.height / 2);
   check("chart press sets the exact hour", (await page.locator("#hour-out").textContent()) === "2 PM", await page.locator("#hour-out").textContent());
   check("chart press pauses play", (await page.locator("#play").textContent()) === "Play");
+
+  // The filter lab in "How this was counted": nothing fetched until opened, then the rule rerun live. Expected counts are
+  // computed here from data/unmasked.bin with code of its own, and the default must equal cloud.json's masked list.
+  const labFetched = () => page.evaluate(() => performance.getEntriesByType("resource").some((e) => e.name.includes("unmasked.bin")));
+  check("filter lab data not fetched before the note is opened", !(await labFetched()));
+  await page.locator("#mask-lab").locator("xpath=ancestor::details").locator("summary").click();
+  await page.waitForSelector("#mask-lab[data-ready]", { timeout: 10000 });
+  const labCount = async () => +(await page.locator("#lab-count").textContent()).match(/^(\d+) squares left out/)?.[1];
+  const labText = await page.locator("#lab-count").textContent();
+  check("filter lab default equals the page's mask", (await labCount()) === CLOUD.masked.length && (await page.locator("#lab-map .cells rect.masked").count()) === CLOUD.masked.length, labText);
+  check("filter lab names the page's rule", labText.endsWith(`(the page uses 20 points at 3 hours: ${CLOUD.masked.length} squares)`), labText);
+  check("filter lab controls are named", (await page.getByRole("slider", { name: /neighbours by more than/ }).count()) === 1
+    && (await page.getByRole("slider", { name: /or more hours/ }).count()) === 1);
+  await page.locator("#lab-pts").fill("50");
+  const at50 = await labCount();
+  check("filter lab: 50 points leaves out fewer", at50 < CLOUD.masked.length && at50 === labExpected(50, 3), `${at50}, expected ${labExpected(50, 3)}`);
+  await page.locator("#lab-pts").focus();
+  for (let k = 0; k < 45; k++) await page.keyboard.press("ArrowLeft");  // keyboard down to the minimum, 5
+  const at5 = await labCount();
+  check("filter lab: 5 points leaves out more", at5 > CLOUD.masked.length && at5 === labExpected(5, 3), `${at5}, expected ${labExpected(5, 3)}`);
+  await page.locator("#lab-pts").fill("20");
 
   const body = await page.locator("body").innerText();
   // Dashes are matched by code point (8211 en, 8212 em), so this file holds no literal dash.

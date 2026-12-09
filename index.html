@@ -55,6 +55,23 @@
             <summary>How this was counted</summary>
             <p>The satellite scans the county every few minutes; the first scan of each hour is kept. NOAA's mask labels every pixel of that scan clear or cloudy by testing its brightness and temperature in several wavelengths against what bare ground would show. For each 2 km square and hour, the share is the days it was labelled cloudy divided by the days with a scan.</p>
             <p>Two filters remove known errors. Before 8 AM the mask misses much of the low cloud (6 and 7 AM read clearer than 8 AM, the opposite of how the marine layer behaves), so the page starts at 8. And a square is hatched and left out when it differs from the median of its neighbours by more than 20 points at 3 or more hours: weather does not do that hour after hour, so it is the surface (mixed land and water pixels, bright or cold ground) fooling the mask.</p>
+            <!-- built by masklab.js the first time this note is opened: the hatched-cell rule, rerun live on the grid before masking -->
+            <div class="mask-lab" id="mask-lab" role="group" aria-labelledby="mask-lab-title">
+              <p class="lab-title" id="mask-lab-title">Tune the filter yourself</p>
+              <p class="status lab-status" role="status">Loading the cloud data.</p>
+              <div class="lab-body" hidden>
+                <div class="lab-controls">
+                  <label class="field" for="lab-pts"><span>Differs from its neighbours by more than <output id="lab-pts-out" for="lab-pts">20</output> points</span>
+                    <input type="range" id="lab-pts" min="5" max="50" step="1" value="20"></label>
+                  <label class="field" for="lab-hours"><span>at <output id="lab-hours-out" for="lab-hours">3</output> or more hours</span>
+                    <input type="range" id="lab-hours" min="1" max="9" step="1" value="3"></label>
+                  <label class="field" for="lab-hour">Hour of day
+                    <select id="lab-hour"></select></label>
+                </div>
+                <svg id="lab-map" role="img" aria-labelledby="lab-count"></svg>
+                <p class="lab-count" id="lab-count" aria-live="polite"></p>
+              </div>
+            </div>
           </details>
         </figure>
         <figure class="line-wrap">
@@ -236,6 +253,7 @@
   </footer>
   <script src="vendor/d3.v7.9.2.min.js"></script>
   <script type="module" src="app.js"></script>
+  <script type="module" src="masklab.js"></script>  <!-- the filter lab in section 1's "How this was counted"; fetches nothing until opened -->
   <script>
     // A module script does not run from file:// or when app.js fails to load, and then the page would say
     // "Loading" forever. By the load event app.js has run (modules are deferred), so a missing flag means it never will.
