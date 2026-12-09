@@ -37,7 +37,7 @@ export function buildDaily() {
   days = d3.range(d.n).map((k) => ({ k, date: new Date(t0 + k * DAY_MS) }));
   years = d3.groups(days, (day) => day.date.getUTCFullYear()).map(([year, list]) => ({ year, list }));
   buildSeg("#series-radios", "series", SERIES, series, (v) => { series = v; recolour(); caption(); });
-  d3.select("#strip-scale").call(drawLegend);
+  d3.select("#strip-scale").call(drawLegend, "Share of the day's hours cloudy");
   const s = svg();
   s.on("pointermove", (event) => { hover = dayAt(event); show(event); })
     .on("pointerleave", () => { hover = null; show(); })

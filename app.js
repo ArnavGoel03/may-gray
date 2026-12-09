@@ -423,12 +423,12 @@ export function hideTip(owner = "map") {
 }
 
 /** The stepped legend: one swatch per bin, a tick at every bin edge and a longer one at 50%. */
-export function drawLegend(svg) {
+export function drawLegend(svg, title = "Share of days cloudy") {
   const { w, h, bar } = LEGEND;
   svg.attr("viewBox", `0 0 ${w} ${h}`);
   const x = d3.scaleLinear([0, 100], [12, w - 20]);  // room for half of the centred "0%" and "100%" labels; 8 and 14 clipped their outer glyphs
   const edges = d3.range(0, 101, 100 / BINS);
-  svg.append("text").attr("class", "title").attr("x", x(0)).attr("y", 10).text("Share of days cloudy");
+  svg.append("text").attr("class", "title").attr("x", x(0)).attr("y", 10).text(title);
   svg.append("g").selectAll("rect").data(edges.slice(0, -1)).join("rect")
     .attr("x", (e) => x(e)).attr("y", 15).attr("height", bar)
     .attr("width", x(100 / BINS) - x(0)).attr("fill", (e) => binColor(e));
