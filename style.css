@@ -446,3 +446,4 @@ html.bar-static .timebar { position: static; }
 .lab-lead { max-width: var(--measure); color: var(--ink-soft); text-wrap: pretty; margin: 4px 0 12px; }
 .unit { display: block; font-weight: 400; font-size: 0.85rem; color: var(--ink-soft); }
 .unit-line { margin: -4px 0 4px; font-size: 0.85rem; color: var(--ink-soft); }
+.season-note { margin: 0 0 12px; max-width: var(--measure); text-wrap: pretty; }
