@@ -26,7 +26,7 @@ const DRAG_PX = 6;        // a press that moves further than this before release
 const BAR_MAX = 0.3;      // the pinned hour bar may cover at most this share of the window height, else it scrolls away
 const BAR_GAP = 8;        // px kept between the pinned bar and whatever a focus or jump scrolls to under it
 // A picked place is averaged over the cells within BOX of it (3 x 3). The 0.02 degree grid oversamples the native
-// cloud mask pixel (about 4 to 5 km here, so neighbouring cells often repeat one pixel); the box covers about one to
+// cloud mask pixel (2 km under the satellite, about 2.5 km here, so neighbouring cells often repeat one pixel); the box covers about one to
 // two real pixels each way, which steadies the reading against a single pixel without averaging across a valley.
 const BOX = 1;
 // The right margin holds the end labels; 118 fits the longest one ("UC San Diego") in bold at phone text size.
