@@ -61,6 +61,7 @@
           <!-- the chapter's one finding, its number computed by app.js; it heads the chart column so the map keeps its place on the page -->
           <p class="finding" id="s1-finding"></p>
           <h3 id="line-title"></h3>
+          <p class="unit-line">% of days cloudy, by hour</p>  <!-- the y axis unit, said once in words -->
           <svg id="line" role="img" aria-label="Share of days cloudy at each hour for the selected place, next to the coastal average. The caption below gives the reading at the selected hour."></svg>
           <figcaption id="line-caption" aria-live="polite"></figcaption>
         </figure>
@@ -201,8 +202,8 @@
           <div class="seg" id="layers-months"></div>
         </fieldset>
         <div class="layer-pair">
-          <div class="panel"><h3>Low gray</h3><svg id="layers-low" class="layer" role="img"></svg></div>
-          <div class="panel"><h3>Ground temperature on clear scans</h3><svg id="layers-ground" class="layer" role="img"></svg></div>
+          <div class="panel"><h3>Low gray</h3><p class="unit-line">% of scans with cloud tops under 3.5 km</p><svg id="layers-low" class="layer" role="img"></svg></div>
+          <div class="panel"><h3>Ground temperature on clear scans</h3><p class="unit-line">degrees F, median of clear scans</p><svg id="layers-ground" class="layer" role="img"></svg></div>
         </div>
         <figcaption id="layers-caption" aria-live="polite"></figcaption>
       </figure>
@@ -239,9 +240,9 @@
         </div>
         <p class="plan-best" id="plan-best" aria-live="polite" hidden></p>  <!-- filled by planner.js: the clearest beach morning and the clearest early sun for the month shown -->
         <div class="plan-charts">
-          <figure><h3>By hour</h3><svg id="plan-by-hour" class="rows" role="group" aria-label="Share of days clear by hour of day. Each row is a button that sets the hour."></svg><figcaption id="plan-by-hour-caption"></figcaption></figure>
-          <figure><h3>By place</h3><svg id="plan-by-place" class="rows" role="group" aria-label="Share of days clear at each named place, clearest first. Each row is a button that sets the place."></svg><figcaption id="plan-by-place-caption"></figcaption></figure>
-          <figure><h3>By month</h3><svg id="plan-by-month" class="rows" role="group" aria-label="Share of days clear by month. Each row is a button that sets the month."></svg><figcaption id="plan-by-month-caption"></figcaption></figure>
+          <figure><h3>By hour <span class="unit">% of days clear</span></h3><svg id="plan-by-hour" class="rows" role="group" aria-label="Share of days clear by hour of day. Each row is a button that sets the hour."></svg><figcaption id="plan-by-hour-caption"></figcaption></figure>
+          <figure><h3>By place <span class="unit">% of days clear</span></h3><svg id="plan-by-place" class="rows" role="group" aria-label="Share of days clear at each named place, clearest first. Each row is a button that sets the place."></svg><figcaption id="plan-by-place-caption"></figcaption></figure>
+          <figure><h3>By month <span class="unit">% of days clear</span></h3><svg id="plan-by-month" class="rows" role="group" aria-label="Share of days clear by month. Each row is a button that sets the month."></svg><figcaption id="plan-by-month-caption"></figcaption></figure>
         </div>
       </div>
     </section>

@@ -444,3 +444,5 @@ html.bar-static .timebar { position: static; }
 .lab-count { margin: 8px 0 0; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
 .mask-lab { margin: calc(var(--gap) * 2) 0 0; }
 .lab-lead { max-width: var(--measure); color: var(--ink-soft); text-wrap: pretty; margin: 4px 0 12px; }
+.unit { display: block; font-weight: 400; font-size: 0.85rem; color: var(--ink-soft); }
+.unit-line { margin: -4px 0 4px; font-size: 0.85rem; color: var(--ink-soft); }
