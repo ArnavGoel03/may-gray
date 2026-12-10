@@ -24,6 +24,7 @@ Object.assign(PL.places, PL.landmarks);  // the page treats landmarks as places 
 // Cloud top height and ground temperature planes, read here with code of its own: plane after plane, laid out like year.bin.
 const LB = new Uint8Array(await readFile(join(ROOT, "data", "layers.bin")));
 const LJ = JSON.parse(await readFile(join(ROOT, "data", "layers.json"), "utf8"));
+const PY = JSON.parse(await readFile(join(ROOT, "data", "peryear.json"), "utf8"));  // per-year cloudy shares of the named places
 // The grid before any cell was blanked (whole percent, Uint8 [hour][lat][lon]) and the page's mask, for the filter lab.
 const UB = new Uint8Array(await readFile(join(ROOT, "data", "unmasked.bin")));
 const UJ = JSON.parse(await readFile(join(ROOT, "data", "unmasked.json"), "utf8"));
@@ -1075,6 +1076,58 @@ try {
   await sh.waitForSelector("#plan-best:not([hidden])", { timeout: 15000 });
   check("an address with unknown values opens the page as usual", (await sh.locator("#plan-head").textContent()).startsWith("El Cajon, June, 10 AM:")
     && (await sh.evaluate(() => scrollY)) === 0 && (await sh.locator("#plan-best img, #plan-head img").count()) === 0);
+  // The per-year file agrees with the pooled year data: the three years' mean sits within a few points of the pooled share
+  const pyAt = (y, n, m, h) => PY.cloudy[((y * 12 + (m - 1)) * YJ.hours.length + (h - YJ.hours[0])) * PY.places.length + PY.places.indexOf(n)];
+  const pyOff = [];
+  for (const n of PY.places) for (const m of YJ.months) for (const h of YJ.hours) {
+    const vs = PY.years.map((y, k) => pyAt(k, n, m, h)).filter((v) => v !== PY.noValue), pooled = boxCloudy(n, m, h);
+    if (vs.length === 3 && !Number.isNaN(pooled) && Math.abs(mean(vs) - pooled) > 3) pyOff.push(`${n} ${m} ${h}`);
+  }
+  check("the per-year file matches the pooled year data", JSON.stringify(PY.places) === JSON.stringify(Object.keys(PL.places)) && JSON.stringify(PY.years) === JSON.stringify(YJ.years) && pyOff.length === 0, `${pyOff.length} off: ${pyOff.slice(0, 5).join("; ")} places ${Object.keys(PL.places).length}`);
+  // Activity presets, reliability and comfort, computed here with code of its own
+  const pr = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  pr.on("pageerror", (e) => errors.push(`presets page: ${e}`));
+  pr.on("console", (m) => { if (m.type() === "error") errors.push(`presets page: ${m.text()}`); });
+  await pr.goto(baseURL, { waitUntil: "networkidle" });
+  await pr.waitForSelector("#plan-ground:not([hidden])", { timeout: 15000 });
+  const groundAt = (n, m, h) => rnd(layerBox("ground", n, m, h));
+  const mildScore = (n, m, h) => -Math.abs(clearRaw(n, m, h) - 50) - (groundAt(n, m, h) > 100 ? 10 : 0);
+  const presetBest = (names, m, h, sc) => names.reduce((b, n) => (Number.isNaN(clearRaw(n, m, h)) || (b && sc(n, m, h) <= sc(b, m, h)) ? b : n), null);
+  const comfortOf = (f) => (f < 65 ? "cool" : f < 85 ? "mild" : f <= 100 ? "warm" : "hot");
+  const steadyOf = (n, m, h) => {
+    const rows = PY.years.map((y, k) => ({ y, v: pyAt(k, n, m, h) })).filter((r) => r.v !== PY.noValue), ks = rows.map((r) => rnd((100 - r.v) / 10));
+    const and = (xs) => `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`, lo = Math.min(...ks), hi = Math.max(...ks);
+    return hi - lo <= 2 ? `Steady: ${and(ks)} in 10 days clear across ${and(rows.map((r) => r.y))}.` : `Varies by year: ${lo} to ${hi} in 10 days clear (${rows[0].y} to ${rows[rows.length - 1].y}).`;
+  };
+  await pr.locator(".flex-toggles button", { hasText: "Place" }).click();  // off, so the preset has to turn it back on
+  const presets = [["Beach", "Sun", 13, PL.coastal, (n, m, h) => clearRaw(n, m, h)], ["Hike", "Mild", 9, [...PL.inland, "Alpine", "Julian"], mildScore], ["Photos", "Mild", 16, PL.coastal, mildScore]];
+  for (const [label, prefer, h, names, sc] of presets) {
+    await pr.locator(".presets button", { hasText: label }).click();
+    const n = presetBest(names, 6, h, sc), head = (await pr.locator("#plan-head").textContent()).trim();
+    check(`the ${label} preset sets the place, the hour and the preference`, head.startsWith(`${n}, June, ${HOUR_NAMES[h]}:`)
+      && (await pr.locator(".pref-toggles button[aria-pressed=true]").textContent()) === prefer
+      && (await pr.locator(".flex-toggles button", { hasText: "Place" }).getAttribute("aria-pressed")) === "true", `${head} (expected ${n})`);
+    check(`reliability line: ${n}, June, ${HOUR_NAMES[h]}`, (await pr.locator("#plan-steady").textContent()) === steadyOf(n, 6, h) && (await pr.locator("#plan-steady").isVisible()), await pr.locator("#plan-steady").textContent());
+    const f = groundAt(n, 6, h);
+    check(`comfort line: ${n}, June, ${HOUR_NAMES[h]}`, (await pr.locator("#plan-comfort").textContent()) === `Ground on clear days: about ${f} degrees F, ${comfortOf(f)}.`, await pr.locator("#plan-comfort").textContent());
+  }
+  // Mild's flexible list marks down plans whose ground tops 100 F. Mt Laguna in August, hour only: its near-even afternoon
+  // hours are over 100 F, so the penalty reorders them (checked below, so the case keeps testing something)
+  await pr.goto(`${baseURL}?place=Mt%20Laguna&month=8&hour=8`, { waitUntil: "networkidle" });
+  await pr.waitForSelector("#plan-ground:not([hidden])", { timeout: 15000 });
+  await pr.locator(".pref-toggles button", { hasText: "Mild" }).click();
+  if ((await pr.locator(".flex-toggles button", { hasText: "Place" }).getAttribute("aria-pressed")) === "true") await pr.locator(".flex-toggles button", { hasText: "Place" }).click();
+  if ((await pr.locator(".flex-toggles button", { hasText: "Month" }).getAttribute("aria-pressed")) === "true") await pr.locator(".flex-toggles button", { hasText: "Month" }).click();
+  const lagunaTop = (pen) => YJ.hours.filter((h) => h !== 8 && !Number.isNaN(clearRaw("Mt Laguna", 8, h)))
+    .map((h) => ({ h, s: -Math.abs(clearRaw("Mt Laguna", 8, h) - 50) - (pen && groundAt("Mt Laguna", 8, h) > 100 ? 10 : 0) }))
+    .sort((a, b) => b.s - a.s || a.h - b.h).slice(0, 3).map((t) => `Mt Laguna, August, ${HOUR_NAMES[t.h]}: ${rnd(clearRaw("Mt Laguna", 8, t.h) / 10)} of 10 days clear`);
+  check("Mild's flexible list prefers comfortable ground", JSON.stringify(await pr.locator("#flex-list li").allTextContents()) === JSON.stringify(lagunaTop(true))
+    && JSON.stringify(lagunaTop(true)) !== JSON.stringify(lagunaTop(false)), JSON.stringify(await pr.locator("#flex-list li").allTextContents()));
+  await pr.selectOption("#plan-place", "Ramona");
+  await pr.evaluate(() => document.getElementById("plan-steady").scrollIntoView({ block: "center" }));
+  await pr.locator(".plan-result").screenshot({ path: join(SHOTS, "planner-head-1440.png") });
+  await pr.screenshot({ path: join(SHOTS, "planner-1440.png") });
+  await pr.close();
   // Prefer Gray: the best plan line, the flexible list and "clear by when" rank by cloud, computed here with code of its own
   await sh.goto(baseURL, { waitUntil: "networkidle" });
   await sh.waitForSelector("#plan-best:not([hidden])", { timeout: 15000 });
