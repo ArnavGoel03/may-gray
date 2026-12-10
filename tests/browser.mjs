@@ -336,7 +336,7 @@ try {
   const body = await page.locator("body").innerText();
   // Dashes are matched by code point (8211 en, 8212 em), so this file holds no literal dash.
   check("no em or en dashes on the page", ![8211, 8212].some((c) => body.includes(String.fromCharCode(c))));
-  check("demo video link present", (await page.locator('footer a[href="https://youtu.be/rUG6YJw73bI"]').count()) === 1);
+  check("demo video link present", (await page.locator('footer a[href="https://youtu.be/o-W77APwl2w"]').count()) === 1);
   check("repo link present", (await page.locator('footer a[href="https://github.com/ArnavGoel03/may-gray"]').count()) === 1);
 
   // Phone width: nothing wider than the screen, map still drawn
