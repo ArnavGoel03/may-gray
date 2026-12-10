@@ -1004,8 +1004,35 @@ try {
   const ecBest = ecJune.reduce((b, r) => (!b || r.c > b.c ? r : b), null);
   check("clear by when", (await sh.locator("#plan-by-when").textContent()) === (ecFirst ? `In June, El Cajon is clear on 6 or more of 10 days from ${HOUR_NAMES[ecFirst.h]}.`
     : `In June, El Cajon is never clear on 6 of 10 days; its best hour is ${HOUR_NAMES[ecBest.h]}, about ${rnd(ecBest.c / 10)} of 10.`), await sh.locator("#plan-by-when").textContent());
+  // The day plan and the usable window, computed here with code of their own: an inland morning (8 to 11 AM) then the
+  // clearest coast from noon to 4 PM; the window is the longest run of hours at 6 or more of 10 days, the earliest on a tie
+  const sideOf = (m, names, first, last, better) => { let b = null; for (const h of YJ.hours.filter((h) => h >= first && h <= last)) for (const n of names) { const c = clearRaw(n, m, h); if (!Number.isNaN(c) && (!b || better(c, b.c))) b = { n, h, c }; } return b; };
+  const dayLine = (m, gray) => { const better = gray ? (c, b) => c < b : (c, b) => c > b, a = sideOf(m, PL.inland, 8, 11, better), p = sideOf(m, PL.coastal, 12, 16, better);
+    const k = (b) => (gray ? 10 - rnd(b.c / 10) : rnd(b.c / 10));
+    return `A day in ${MONTH_NAMES[m - 1]}: ${a.n} at ${HOUR_NAMES[a.h]} (${k(a)} in 10 days ${gray ? "gray" : "clear"}), then ${p.n} at ${HOUR_NAMES[p.h]} (${k(p)} in 10).`; };
+  const windowLine = (n, m, gray) => {
+    let run = null, from = null;
+    YJ.hours.forEach((h, k) => { const c = clearRaw(n, m, h), d = gray ? 10 - rnd(c / 10) : rnd(c / 10);
+      if (Number.isNaN(c) || d < 6) { from = null; return; } if (from === null) from = k; if (!run || k - from > run[1] - run[0]) run = [from, k]; });
+    const sky = gray ? "gray" : "clear";
+    if (!run) return `No hour reaches 6 of 10 days ${sky}.`;
+    return `Usable window: ${run[0] === run[1] ? `${HOUR_NAMES[YJ.hours[run[0]]]} only` : `${HOUR_NAMES[YJ.hours[run[0]]]} to ${HOUR_NAMES[YJ.hours[run[1]]]}`} (${sky} on 6+ of 10 days)`; };
+  check("the day plan for June", (await sh.locator("#plan-day-line").textContent()) === dayLine(6, false), `${await sh.locator("#plan-day-line").textContent()} want ${dayLine(6, false)}`);
+  check("the usable window for El Cajon in June", (await sh.locator("#plan-window").textContent()) === windowLine("El Cajon", 6, false), `${await sh.locator("#plan-window").textContent()} want ${windowLine("El Cajon", 6, false)}`);
+  // a place and month where no hour reaches 6 of 10 (the first found here), opened by its address
+  const noRun = Object.keys(PL.places).flatMap((n) => MONTHS_1.map((m) => ({ n, m }))).find(({ n, m }) => windowLine(n, m, false).startsWith("No hour"));
+  check("some place and month has no usable window", !!noRun);
+  if (noRun) {
+    await sh.goto(`${baseURL}?place=${encodeURIComponent(noRun.n)}&month=${noRun.m}&hour=10`, { waitUntil: "networkidle" });
+    await sh.waitForSelector("#plan-best:not([hidden])", { timeout: 15000 });
+    check("a place with no usable window says so", (await sh.locator("#plan-window").textContent()) === "No hour reaches 6 of 10 days clear.", `${JSON.stringify(noRun)} ${await sh.locator("#plan-window").textContent()}`);
+    await sh.goto(baseURL, { waitUntil: "networkidle" });
+    await sh.waitForSelector("#plan-best:not([hidden])", { timeout: 15000 });
+  }
   await sh.selectOption("#plan-month", "10");
   check("the best plan line follows the month", (await sh.locator("#plan-best").textContent()) === bestLine(10), await sh.locator("#plan-best").textContent());
+  check("the day plan and the window follow the month", (await sh.locator("#plan-day-line").textContent()) === dayLine(10, false)
+    && (await sh.locator("#plan-window").textContent()) === windowLine("El Cajon", 10, false), `${await sh.locator("#plan-day-line").textContent()} / ${await sh.locator("#plan-window").textContent()}`);
   const beach10 = bestOf(10, PL.coastal, 11);
   await sh.locator("#plan-best .plan-go").first().click();
   const q = new URL(sh.url()).searchParams;
@@ -1095,6 +1122,12 @@ try {
   let ecGray = null;
   for (const h of YJ.hours) { const c = clearRaw("El Cajon", 6, h); if (Number.isNaN(c) || 10 - rnd(c / 10) < 6) break; ecGray = h; }
   check("Gray says how long El Cajon stays gray", (await sh.locator("#plan-by-when").textContent()) === (ecGray === null ? "" : `In June, El Cajon stays gray on 6 or more of 10 days through ${HOUR_NAMES[ecGray]}.`), await sh.locator("#plan-by-when").textContent());
+  check("Gray turns the day plan and the window to gray days", (await sh.locator("#plan-day-line").textContent()) === dayLine(6, true)
+    && (await sh.locator("#plan-window").textContent()) === windowLine("El Cajon", 6, true), `${await sh.locator("#plan-day-line").textContent()} / ${await sh.locator("#plan-window").textContent()}`);
+  const dayPM = sideOf(6, PL.coastal, 12, 16, (c, b) => c < b);
+  await sh.locator("#plan-day-line .plan-go").last().click();
+  check("a day plan button opens it in the planner", (await sh.locator("#plan-head").textContent()).startsWith(`${dayPM.n}, June, ${HOUR_NAMES[dayPM.h]}:`)
+    && (await sh.locator("#plan-window").textContent()) === windowLine(dayPM.n, 6, true), `${await sh.locator("#plan-head").textContent()} / ${await sh.locator("#plan-window").textContent()}`);
   await sh.locator(".pref-toggles button", { hasText: "Sun" }).click();
   check("Sun brings the best plan line back", (await sh.locator("#plan-best").textContent()) === bestLine(6) && ((await sh.locator("#flex-list li").allTextContents())[0] ?? "").includes("days clear"), await sh.locator("#plan-best").textContent());
   await sh.close();

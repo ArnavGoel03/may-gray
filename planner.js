@@ -1,6 +1,7 @@
 // Section 5: pick a place, a month and an hour, and see how often the sky was clear (100 minus the share cloudy).
 /* global d3 */
 import { $, hourLabel, pct, state, data, PLACES, COASTAL, PICKED, at, pickPlace, pickCell, onPick, setText } from "./app.js";
+import { INLAND } from "./app.js";  // its own line, so the import above stays as it was for an easy merge
 import { meta, hasLayers, lowShare, groundF, cloudy, clearOf, monthName, monthShort, plan, setPlan, onPlan, argBest, placeName, daysOfTen, splitDays, OF_TEN, NO_READING } from "./year.js";
 
 // Each small chart is one row per option: a label, then the bar or dot, then its value and, for the best row, "Best: ...".
@@ -111,6 +112,8 @@ function update() {
   bestPlan(month);
   flexible();
   clearBy(month, here, place);
+  dayPlan(month);
+  clearWindow(month, here);
 
   // By hour
   const hourRows = meta.hours.map((h) => ({ key: h, label: hourLabel(h), clear: clearAt(month, h, here), on: h === hour, set: () => setPlan({ hour: h }) }));
@@ -292,4 +295,64 @@ function chart(id, rows, labelKey, bestText, kind) {
     g.filter((r, k) => k === best).append("text").attr("class", "best").attr("x", x(100) + 44).attr("y", row / 2).attr("dy", "0.32em").text(bestText(rows[best]));
   }
   if (active !== undefined) g.filter((r) => r.key === active).node()?.focus();
+}
+
+// The day plan: the site's takeaway as one itinerary, an inland morning while the coast is still gray, then the coast once
+// the marine layer has burned off. The morning ends at MORNING_LAST (11 AM); the afternoon runs from noon to 4 PM.
+const AFTERNOON_FIRST = 12;  // noon: by then the coast has usually cleared, if it is going to that day
+const AFTERNOON_LAST = 16;   // 4 PM, the last hour the data covers
+
+/** Like clearest, but only over the hours from firstHour to lastHour, so an afternoon search leaves the morning out. */
+function clearestBetween(month, names, firstHour, lastHour, dir = 1) {
+  const s = asScore(dir);
+  let best = null;
+  for (const h of meta.hours.filter((h) => h >= firstHour && h <= lastHour)) {
+    for (const n of names) {
+      const c = clearAt(month, h, at(n));
+      if (!Number.isNaN(c) && (!best || s(c) > s(best.clear))) best = { name: n, hour: h, clear: c };
+    }
+  }
+  return best;
+}
+
+/** A button that opens a (place, hour) in the planner and the map, as the best plan line's buttons do. */
+function planButton(b) {
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "plan-go";
+  btn.textContent = `${b.name} at ${hourLabel(b.hour)}`;
+  btn.addEventListener("click", () => { pickPlace(b.name); setPlan({ hour: b.hour }); });
+  return btn;
+}
+
+/** "A day in June: Ramona at 9 AM (7 in 10 days clear), then Pacific Beach at 2 PM (6 in 10)." for the preferred sky.
+ *  Depends only on the month and the preference, which its cache key relies on. Hidden when neither half has a reading. */
+function dayPlan(month) {
+  const dir = score(), morning = clearest(month, INLAND, MORNING_LAST, dir), afternoon = clearestBetween(month, COASTAL, AFTERNOON_FIRST, AFTERNOON_LAST, dir);
+  const odds = (b) => (pref.gray ? grayDays(b.clear) : daysOfTen(b.clear)), sky = pref.gray ? "gray" : "clear";
+  const el = $("plan-day-line");
+  el.hidden = !morning && !afternoon;
+  const key = JSON.stringify([month, pref.mode, morning, afternoon]);
+  if (el.hidden || el.dataset.key === key) return;
+  el.dataset.key = key;
+  const parts = [`A day in ${monthName(month)}: `];
+  if (morning) parts.push(planButton(morning), ` (${odds(morning)} in ${OF_TEN} days ${sky})`);
+  if (afternoon) parts.push(morning ? ", then " : "", planButton(afternoon), morning ? ` (${odds(afternoon)} in ${OF_TEN})` : ` (${odds(afternoon)} in ${OF_TEN} days ${sky})`);
+  parts.push(".");
+  el.replaceChildren(...parts);
+}
+
+/** "Usable window: 10 AM to 3 PM (clear on 6+ of 10 days)": the longest unbroken run of hours at which the place is clear
+ *  (gray, in Gray mode) on at least CLEAR_BY_DAYS of ten, the earliest run on a tie. An hour with no reading breaks a run. */
+function clearWindow(month, here) {
+  const days = pref.gray ? grayDays : daysOfTen, sky = pref.gray ? "gray" : "clear";
+  let best = null, start = null;
+  meta.hours.forEach((h, k) => {
+    const c = clearAt(month, h, here);
+    if (Number.isNaN(c) || days(c) < CLEAR_BY_DAYS) { start = null; return; }
+    if (start === null) start = k;
+    if (!best || k - start > best.to - best.from) best = { from: start, to: k };
+  });
+  const span = best && (best.from === best.to ? `${hourLabel(meta.hours[best.from])} only` : `${hourLabel(meta.hours[best.from])} to ${hourLabel(meta.hours[best.to])}`);
+  setText($("plan-window"), best ? `Usable window: ${span} (${sky} on ${CLEAR_BY_DAYS}+ of ${OF_TEN} days)` : `No hour reaches ${CLEAR_BY_DAYS} of ${OF_TEN} days ${sky}.`);
 }
