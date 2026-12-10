@@ -8,6 +8,7 @@
     "data:year": "uv run --with numpy python -I scripts/export_year.py",
     "check": "for f in app.js year.js season.js daily.js planner.js remember.js sections.js layers.js burn.js hov.js hook.js share.js masklab.js tests/browser.mjs; do node --check $f || exit 1; done",
     "test": "node tests/browser.mjs",
+    "data:peryear": "uv run --with numpy python -I scripts/export_peryear.py",
     "data:layers": "uv run --with numpy python -I scripts/export_layers.py"
   },
   "devDependencies": {

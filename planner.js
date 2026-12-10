@@ -1,7 +1,6 @@
 // Section 5: pick a place, a month and an hour, and see how often the sky was clear (100 minus the share cloudy).
 /* global d3 */
-import { $, hourLabel, pct, state, data, PLACES, COASTAL, PICKED, at, pickPlace, pickCell, onPick, setText } from "./app.js";
-import { INLAND } from "./app.js";  // its own line, so the import above stays as it was for an easy merge
+import { $, hourLabel, pct, state, data, PLACES, COASTAL, INLAND, PICKED, at, pickPlace, pickCell, onPick, setText } from "./app.js";
 import { meta, hasLayers, lowShare, groundF, cloudy, clearOf, monthName, monthShort, plan, setPlan, onPlan, argBest, placeName, daysOfTen, splitDays, OF_TEN, NO_READING } from "./year.js";
 
 // Each small chart is one row per option: a label, then the bar or dot, then its value and, for the best row, "Best: ...".
@@ -20,7 +19,7 @@ const pref = { mode: "sun", get gray() { return this.mode === "gray"; }, get mil
 const MILD_AT = 50;  // the even split Mild aims for, in percent of days clear
 const sign = () => (pref.gray ? -1 : 1);  // multiplies a clear share so that "more is better" for the preferred sky
 /** The preferred sky as a score, bigger is better: a sign for Sun and Gray, the distance from an even split for Mild. */
-const score = () => (pref.mild ? (c) => -Math.abs(c - MILD_AT) : ((d) => (c) => d * c)(sign()));
+const score = () => (pref.mild ? (c, at) => -Math.abs(c - MILD_AT) - heatPenalty(at) : ((d) => (c) => d * c)(sign()));
 const asScore = (dir) => (typeof dir === "function" ? dir : (c) => dir * c);
 const BEST_WORD = { sun: "best", gray: "grayest", mild: "most even" }, TOP_WORD = { sun: "clearest", gray: "grayest", mild: "most even" };
 const grayDays = (clear) => OF_TEN - daysOfTen(clear);  // the marks' gray count, so clear and gray days always add up to ten
@@ -55,6 +54,7 @@ export function buildPlanner() {
     }
     flexible();
   });
+  buildPresets();
   onPlan(update);
   onPick(update);
   update();
@@ -128,6 +128,8 @@ function update() {
   const monthRows = meta.months.map((m) => ({ key: m, label: monthShort(m), clear: clearAt(m, hour, here), on: m === month, set: () => setPlan({ month: m }) }));
   chart("plan-by-month", monthRows, "month", (best) => `Best: ${monthName(best.key)}`, "bar");
   caption("plan-by-month-caption", monthRows, (b) => `Best month for ${place} at ${hourLabel(hour)}: ${monthName(b.key)}, ${pct(b.clear)}.`);
+  reliability(month, hour, here);
+  comfort(month, hour, here);
 }
 
 /** The clearest (place, hour) of the given places up to the last hour, earliest hour first on a tie, or null with no reading.
@@ -193,7 +195,7 @@ export function alternatives(month, hour, pick, on, dir = 1) {
       }
     }
   }
-  return out.sort((a, b) => s(b.clear) - s(a.clear) || a.hour - b.hour || a.month - b.month || a.order - b.order);
+  return out.sort((a, b) => s(b.clear, b) - s(a.clear, a) || a.hour - b.hour || a.month - b.month || a.order - b.order);
 }
 
 /** "In June, Ramona is clear on 6 or more of 10 days from 9 AM.", or the best hour and its odds when no hour reaches it. */
@@ -236,7 +238,7 @@ function flexible() {
   const list = $("flex-list"), note = $("flex-note");
   const any = flex.place || flex.hour || flex.month;
   const dir = score(), top = any ? alternatives(month, hour, here, flex, dir).slice(0, FLEX_TOP) : [];
-  const best = !Number.isNaN(now) && top.length > 0 && dir(top[0].clear) <= dir(now);
+  const best = !Number.isNaN(now) && top.length > 0 && dir(top[0].clear, top[0]) <= dir(now, { cell: here, month, hour });
   // Rebuilt only when the list changes, so a keyboard user's focus on one of its buttons survives other updates.
   const key = JSON.stringify([month, hour, placeName(), here.i, here.j, flex, pref.mode, best ? null : top.map((t) => [t.name, t.cell.i, t.cell.j, t.month, t.hour, t.clear])]);
   if (list.dataset.key === key) return;
@@ -355,4 +357,92 @@ function clearWindow(month, here) {
   });
   const span = best && (best.from === best.to ? `${hourLabel(meta.hours[best.from])} only` : `${hourLabel(meta.hours[best.from])} to ${hourLabel(meta.hours[best.to])}`);
   setText($("plan-window"), best ? `Usable window: ${span} (${sky} on ${CLEAR_BY_DAYS}+ of ${OF_TEN} days)` : `No hour reaches ${CLEAR_BY_DAYS} of ${OF_TEN} days ${sky}.`);
+}
+
+// ---- reliability, comfort and activity presets -------------------------------------------------------------------
+
+// "Steady" when each year's odds sit within this many days of ten of the others. About 30 days stand behind each year's
+// figure, so chance alone moves an even share by roughly one day in ten either way: a spread of two is noise, three is not.
+const STEADY_SPREAD = 2;
+const andList = (xs) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
+// data/peryear.json (scripts/export_peryear.py), fetched the first time the planner asks for it: undefined until then,
+// "loading" while in flight, then the file, or null when it failed or does not match the year data.
+let perYear;
+function loadPerYear() {
+  perYear = "loading";
+  d3.json("data/peryear.json").then((m) => {
+    const ok = m && m.places?.length > 0 && m.cloudy?.length === m.years.length * meta.months.length * meta.hours.length * m.places.length
+      && m.months.every((v, k) => v === meta.months[k]) && m.hours.every((v, k) => v === meta.hours[k]);
+    if (!ok) console.warn("peryear.json does not match year.json");
+    perYear = ok ? m : null;
+  }, (err) => { console.warn("peryear.json not loaded", err); perYear = null; })
+    .then(() => reliability(plan.month, plan.hour, state.pick));
+}
+/** Each year's share of days clear for a named place, month and hour, as [{ year, clear }], years with no reading left out. */
+function clearByYear(name, month, hour) {
+  const m = perYear, p = m.places.indexOf(name);
+  if (p < 0) return [];
+  return m.years.map((year, y) => {
+    const v = m.cloudy[((y * m.months.length + (month - m.months[0])) * m.hours.length + (hour - m.hours[0])) * m.places.length + p];
+    return { year, clear: v === m.noValue ? NaN : clearOf(v) };
+  }).filter((r) => !Number.isNaN(r.clear));
+}
+/** "Steady: 6, 7 and 6 in 10 days clear across 2023, 2024 and 2025." or "Varies by year: 2 to 8 in 10 days clear (2023 to
+ *  2025)." for a named place. Hidden for a picked map cell (only named places and landmarks are exported) and with under two years. */
+function reliability(month, hour, here) {
+  const el = $("plan-steady");
+  if (perYear === undefined) loadPerYear();
+  const rows = perYear && perYear !== "loading" && here.name ? clearByYear(here.name, month, hour) : [];
+  el.hidden = rows.length < 2;
+  if (el.hidden) return;
+  const ks = rows.map((r) => daysOfTen(r.clear)), lo = Math.min(...ks), hi = Math.max(...ks), years = rows.map((r) => r.year);
+  setText(el, hi - lo <= STEADY_SPREAD ? `Steady: ${andList(ks)} in ${OF_TEN} days clear across ${andList(years)}.`
+    : `Varies by year: ${lo} to ${hi} in ${OF_TEN} days clear (${years[0]} to ${years[years.length - 1]}).`);
+}
+
+// Comfort bands for the ground (land surface) temperature on clear scans, in degrees F. Sunlit ground runs well above the
+// air, so the bands sit higher than air bands would: under 65 F is a jacket hour, 65 to 85 F is a pleasant day in the
+// 70s, 85 to 100 F is warm sand and pavement, and over 100 F is where bare feet and a hike in the sun get hard.
+const COOL_BELOW = 65, MILD_BELOW = 85, HOT_ABOVE = 100;
+const comfortWord = (f) => (f < COOL_BELOW ? "cool" : f < MILD_BELOW ? "mild" : f <= HOT_ABOVE ? "warm" : "hot");
+/** "Ground on clear days: about 95 degrees F, warm." Shown once the layers have loaded and the place has a reading. */
+function comfort(month, hour, here) {
+  const el = $("plan-comfort"), f = hasLayers() ? groundF(month, hour, here) : NaN;
+  el.hidden = Number.isNaN(f);
+  if (!el.hidden) setText(el, `Comfort on clear days: ${comfortWord(f)} (ground ${f} degrees F).`);
+}
+// Mild mode marks a plan down by this many points (one day in ten) when its ground on clear days tops HOT_ABOVE: enough to
+// put a hot plan behind an equally even comfortable one, not enough to bury a hot plan that is much closer to even.
+const HEAT_PENALTY = 10;
+/** The Mild penalty for a plan ({ cell, month, hour }); 0 without a plan, without the layers or without a ground reading. */
+const heatPenalty = (p) => (p && hasLayers() && groundF(p.month, p.hour, p.cell) > HOT_ABOVE ? HEAT_PENALTY : 0);
+
+// Activity presets: the sky to prefer, the kind of place and the hour. Stargazing is left out: the scans stop at 4 PM.
+// Beach wants sun at 1 PM, when the coast has had longest to burn off; a hike wants a mild sky inland or in the hills at
+// 9 AM, before the heat; photos want soft, broken light on the coast at 4 PM, the last hour scanned.
+const MOUNTAIN = ["Alpine", "Julian"];  // the two named places in the hills east of the valleys, neither coastal nor inland in places.json
+const PRESETS = {
+  beach: { pref: "sun", hour: 13, places: () => COASTAL },
+  hike: { pref: "mild", hour: 9, places: () => [...INLAND, ...MOUNTAIN] },
+  photos: { pref: "mild", hour: 16, places: () => COASTAL },
+};
+function buildPresets() {
+  for (const btn of document.querySelectorAll(".presets button")) btn.addEventListener("click", () => applyPreset(PRESETS[btn.dataset.preset]));
+}
+/** Sets the preference, then the best place of the preset's kind for the month shown at its hour, then the hour. Place goes
+ *  flexible so the list below offers the other places for the day. */
+function applyPreset(p) {
+  document.querySelector(`.pref-toggles button[data-pref="${p.pref}"]`).click();
+  const s = score(), month = plan.month, hour = p.hour;
+  let best = null;
+  for (const n of p.places().filter((n) => PLACES[n])) {
+    const c = clearAt(month, hour, at(n)), v = s(c, { cell: at(n), month, hour });
+    if (!Number.isNaN(c) && (!best || v > best.v)) best = { n, v };
+  }
+  if (!flex.place) {
+    flex.place = true;
+    document.querySelector('.flex-toggles button[data-flex="place"]').setAttribute("aria-pressed", true);
+  }
+  if (best && best.n !== state.pick.name) pickPlace(best.n);
+  setPlan({ hour });
 }

@@ -235,9 +235,14 @@
           </div>
           <p class="plan-detail" id="plan-layers" hidden></p>  <!-- these two lines are filled by planner.js only when the layers have loaded -->
           <p class="plan-detail" id="plan-ground" hidden></p>
+          <p class="plan-detail" id="plan-steady" hidden></p>  <!-- planner.js: whether the odds held in each year, for a named place -->
+          <p class="plan-detail" id="plan-comfort" hidden></p>  <!-- planner.js: the ground temperature on clear days as a comfort word, once the layers load -->
         </figure>
         <div class="pref-toggles" role="group" aria-labelledby="pref-label"><span id="pref-label">Prefer:</span>  <!-- planner.js: Gray ranks the flexible list, the best plan line and "clear by when" by cloud -->
           <button type="button" data-pref="sun" aria-pressed="true">Sun</button><button type="button" data-pref="mild" aria-pressed="false">Mild</button><button type="button" data-pref="gray" aria-pressed="false">Gray</button>
+        </div>
+        <div class="presets" role="group" aria-labelledby="preset-label"><span id="preset-label">Plan for:</span>  <!-- planner.js: each sets the sky to prefer, the best place of its kind this month and the hour -->
+          <button type="button" data-preset="beach">Beach</button><button type="button" data-preset="hike">Hike</button><button type="button" data-preset="photos">Photos</button>
         </div>
         <div class="plan-flex">  <!-- filled by planner.js: the three clearest plans that change only what the reader is flexible on -->
           <div class="flex-toggles" role="group" aria-labelledby="flex-label"><span id="flex-label">Flexible on:</span>
