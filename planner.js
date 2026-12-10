@@ -14,8 +14,14 @@ export const SUN_BY = 9;         // "sun by 9 AM": the earliest plan most people
 export const CLEAR_BY_DAYS = 6;
 // "Prefer": some readers want the gray (photographers, runners). Gray flips the search in the flexible list, the best plan line
 // and "clear by when" to rank by cloud instead of sun; everything else on the planner is the same in both modes.
-const pref = { gray: false };
+// Sun ranks by clear days, Gray by cloudy days, Mild by how close a plan comes to half and half (soft light, some sun).
+const pref = { mode: "sun", get gray() { return this.mode === "gray"; }, get mild() { return this.mode === "mild"; } };
+const MILD_AT = 50;  // the even split Mild aims for, in percent of days clear
 const sign = () => (pref.gray ? -1 : 1);  // multiplies a clear share so that "more is better" for the preferred sky
+/** The preferred sky as a score, bigger is better: a sign for Sun and Gray, the distance from an even split for Mild. */
+const score = () => (pref.mild ? (c) => -Math.abs(c - MILD_AT) : ((d) => (c) => d * c)(sign()));
+const asScore = (dir) => (typeof dir === "function" ? dir : (c) => dir * c);
+const BEST_WORD = { sun: "best", gray: "grayest", mild: "most even" }, TOP_WORD = { sun: "clearest", gray: "grayest", mild: "most even" };
 const grayDays = (clear) => OF_TEN - daysOfTen(clear);  // the marks' gray count, so clear and gray days always add up to ten
 const SPLIT_INTRO = "It is not a forecast. The ten marks split cloudy days into the low marine layer and higher cloud.";  // replaces the intro's last sentence when the layers loaded
 
@@ -27,8 +33,8 @@ export function buildPlanner() {
   }
   for (const btn of document.querySelectorAll(".pref-toggles button")) {
     btn.addEventListener("click", () => {
-      pref.gray = btn.dataset.pref === "gray";
-      for (const b of document.querySelectorAll(".pref-toggles button")) b.setAttribute("aria-pressed", b.dataset.pref === (pref.gray ? "gray" : "sun"));
+      pref.mode = btn.dataset.pref;
+      for (const b of document.querySelectorAll(".pref-toggles button")) b.setAttribute("aria-pressed", b.dataset.pref === pref.mode);
       update();
     });
   }
@@ -124,11 +130,12 @@ function update() {
 /** The clearest (place, hour) of the given places up to the last hour, earliest hour first on a tie, or null with no reading.
  *  With dir -1 it is the grayest instead. */
 export function clearest(month, names, lastHour, dir = 1) {
+  const s = asScore(dir);
   let best = null;
   for (const h of meta.hours.filter((h) => h <= lastHour)) {
     for (const n of names) {
       const c = clearAt(month, h, at(n));
-      if (!Number.isNaN(c) && (!best || dir * c > dir * best.clear)) best = { name: n, hour: h, clear: c };
+      if (!Number.isNaN(c) && (!best || s(c) > s(best.clear))) best = { name: n, hour: h, clear: c };
     }
   }
   return best;
@@ -137,7 +144,7 @@ export function clearest(month, names, lastHour, dir = 1) {
  *  button that opens it in the planner. Hidden when neither half has a reading. The sentence depends only on the month
  *  (not the pick or the planner hour), which is what its cache key below relies on. */
 function bestPlan(month) {
-  const dir = sign(), beach = clearest(month, COASTAL, MORNING_LAST, dir), early = clearest(month, Object.keys(PLACES), SUN_BY, dir);
+  const dir = score(), beach = clearest(month, COASTAL, MORNING_LAST, dir), early = clearest(month, Object.keys(PLACES), SUN_BY, dir);
   const odds = (b) => (pref.gray ? grayDays(b.clear) : daysOfTen(b.clear));
   const el = $("plan-best");
   el.hidden = !beach && !early;
@@ -151,10 +158,10 @@ function bestPlan(month) {
     return btn;
   };
   const parts = [];
-  if (beach) parts.push(`In ${monthName(month)}, the ${pref.gray ? "grayest" : "best"} beach morning: `, go(beach), `, ${odds(beach)} in ${OF_TEN} days ${pref.gray ? "gray" : "clear"}.`);
-  if (early) parts.push(`${beach ? " " : ""}For ${pref.gray ? "gray" : "sun"} by ${hourLabel(SUN_BY)}: `, go(early), `, ${odds(early)} in ${OF_TEN} days ${pref.gray ? "gray" : "clear"}.`);
+  if (beach) parts.push(`In ${monthName(month)}, the ${BEST_WORD[pref.mode]} beach morning: `, go(beach), `, ${odds(beach)} in ${OF_TEN} days ${pref.gray ? "gray" : "clear"}.`);
+  if (early) parts.push(`${beach ? " " : ""}For ${pref.gray ? "gray" : pref.mild ? "a mix" : "sun"} by ${hourLabel(SUN_BY)}: `, go(early), `, ${odds(early)} in ${OF_TEN} days ${pref.gray ? "gray" : "clear"}.`);
   // Rebuilt only when the sentence changes, so a keyboard user's focus on one of its buttons survives other updates.
-  const key = JSON.stringify([month, pref.gray, beach, early]);
+  const key = JSON.stringify([month, pref.mode, beach, early]);
   if (el.dataset.key === key) return;
   el.dataset.key = key;
   el.replaceChildren(...parts);
@@ -164,7 +171,6 @@ function bestPlan(month) {
 // within is a radius in km (0 is off): with it, Place searches every map cell that close to the pick instead of the named places.
 const flex = { place: true, hour: true, month: false, within: 0 };
 const KM_PER_DEG = 111.2;  // km per degree of latitude (and of longitude at the equator), close enough at this scale
-const COMPASS = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
 const FLEX_TOP = 3;  // how many alternatives to list
 
 /** Every plan that changes only what is flexible, with a reading, clearest first (grayest first with dir -1); on a tie the
@@ -172,7 +178,8 @@ const FLEX_TOP = 3;  // how many alternatives to list
  *  ranked as that cell. */
 export function alternatives(month, hour, pick, on, dir = 1) {
   const names = Object.keys(PLACES);
-  const places = !on.place ? [{ name: pick.name, cell: pick }] : on.within > 0 ? cellsWithin(pick, on.within) : names.map((n) => ({ name: n, cell: at(n) }));
+  const places = !on.place ? [{ name: pick.name, cell: pick }] : on.within > 0 ? placesWithin(pick, on.within) : names.map((n) => ({ name: n, cell: at(n) }));
+  const s = asScore(dir);
   const out = [];
   for (const m of on.month ? meta.months : [month]) {
     for (const h of on.hour ? meta.hours : [hour]) {
@@ -183,7 +190,7 @@ export function alternatives(month, hour, pick, on, dir = 1) {
       }
     }
   }
-  return out.sort((a, b) => dir * (b.clear - a.clear) || a.hour - b.hour || a.month - b.month || a.order - b.order);
+  return out.sort((a, b) => s(b.clear) - s(a.clear) || a.hour - b.hour || a.month - b.month || a.order - b.order);
 }
 
 /** "In June, Ramona is clear on 6 or more of 10 days from 9 AM.", or the best hour and its odds when no hour reaches it. */
@@ -210,17 +217,12 @@ function grayUntil(month, here, place) {
 
 /** Every unmasked map cell whose center is within km of the pick (a named place's own point, else its cell's center),
  *  each labelled by its distance and direction from the pick, as "4 km NE of Ramona". Distance is equirectangular. */
-function cellsWithin(pick, km) {
+function placesWithin(pick, km) {
   const lat = pick.name ? PLACES[pick.name][0] : data.lat0 + pick.i * data.step, lon = pick.name ? PLACES[pick.name][1] : data.lon0 + pick.j * data.step;
-  const kx = KM_PER_DEG * Math.cos((lat * Math.PI) / 180), ky = KM_PER_DEG, out = [];
-  for (let i = 0; i < data.nlat; i++) {
-    for (let j = 0; j < data.nlon; j++) {
-      const dx = (data.lon0 + j * data.step - lon) * kx, dy = (data.lat0 + i * data.step - lat) * ky, d = Math.hypot(dx, dy);
-      if (d > km || data.maskedSet.has(i * data.nlon + j)) continue;
-      const near = Math.round(d) === 0;
-      const dir = COMPASS[Math.round(((Math.atan2(dx, dy) * 180) / Math.PI + 360) / 45) % COMPASS.length];
-      out.push({ name: null, cell: { i, j }, label: near ? placeName() : `${d.toFixed(1)} km ${dir} of ${placeName()}`, order: i * data.nlon + j });
-    }
+  const kx = KM_PER_DEG * Math.cos((lat * Math.PI) / 180), out = [];
+  for (const n of Object.keys(PLACES)) {
+    const d = Math.hypot((PLACES[n][1] - lon) * kx, (PLACES[n][0] - lat) * KM_PER_DEG);
+    if (d <= km) out.push({ name: n, cell: at(n), label: d < 0.5 ? n : `${n} (${Math.round(d)} km away)` });
   }
   return out;
 }
@@ -230,14 +232,14 @@ function flexible() {
   const { month, hour } = plan, here = state.pick, now = clearAt(month, hour, here);
   const list = $("flex-list"), note = $("flex-note");
   const any = flex.place || flex.hour || flex.month;
-  const dir = sign(), top = any ? alternatives(month, hour, here, flex, dir).slice(0, FLEX_TOP) : [];
-  const best = !Number.isNaN(now) && top.length > 0 && dir * top[0].clear <= dir * now;
+  const dir = score(), top = any ? alternatives(month, hour, here, flex, dir).slice(0, FLEX_TOP) : [];
+  const best = !Number.isNaN(now) && top.length > 0 && dir(top[0].clear) <= dir(now);
   // Rebuilt only when the list changes, so a keyboard user's focus on one of its buttons survives other updates.
-  const key = JSON.stringify([month, hour, placeName(), here.i, here.j, flex, pref.gray, best ? null : top.map((t) => [t.name, t.cell.i, t.cell.j, t.month, t.hour, t.clear])]);
+  const key = JSON.stringify([month, hour, placeName(), here.i, here.j, flex, pref.mode, best ? null : top.map((t) => [t.name, t.cell.i, t.cell.j, t.month, t.hour, t.clear])]);
   if (list.dataset.key === key) return;
   list.dataset.key = key;
   note.hidden = any && top.length > 0 && !best;
-  setText(note, !any ? "Turn on Place, Hour or Month to see other plans." : best ? `Your plan is already the ${pref.gray ? "grayest" : "clearest"} of these.` : "No other plan here has a reading.");
+  setText(note, !any ? "Turn on Place, Hour or Month to see other plans." : best ? `Your plan is already the ${TOP_WORD[pref.mode]} of these.` : "No other plan here has a reading.");
   list.hidden = !note.hidden;
   list.replaceChildren(...(note.hidden ? top : []).map((t) => {
     const li = document.createElement("li"), btn = document.createElement("button"), what = document.createElement("span");
@@ -245,8 +247,8 @@ function flexible() {
     btn.type = "button";
     btn.className = "plan-go flex-go";
     what.className = "what";
-    what.textContent = `${t.name ?? t.label ?? PICKED}, ${monthName(t.month)}, ${hourLabel(t.hour)}`;
-    const vs = gain === null ? "" : gain > 0 ? ` (+${gain} vs your plan)` : " (about the same as your plan)";
+    what.textContent = `${t.label ?? t.name ?? PICKED}, ${monthName(t.month)}, ${hourLabel(t.hour)}`;
+    const vs = gain === null || pref.mild ? "" : gain > 0 ? ` (+${gain} vs your plan)` : " (about the same as your plan)";
     btn.append(what, `: ${k} of ${OF_TEN} days ${pref.gray ? "gray" : "clear"}${vs}`);
     btn.addEventListener("click", () => {
       if (t.name && t.name !== state.pick.name) pickPlace(t.name);
