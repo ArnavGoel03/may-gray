@@ -58,7 +58,7 @@ const early = (plane, line) => Math.round(groupLayer(plane, line.names, month, E
 function lowSentence() {
   const [coast, inland] = lines.map((l) => early("low", l));
   if ([coast, inland].some(Number.isNaN)) return "";
-  return `In ${monthName(month)}, at ${hourLabel(EARLY)} the low deck covered the coast on ${coast}% of scans and the inland valleys on ${inland}%.`;
+  return `In ${monthName(month)}, at ${hourLabel(EARLY)} the low deck covered the coast on ${coast}% of days and the inland valleys on ${inland}%.`;
 }
 function groundSentence() {
   const [coast, inland] = lines.map((l) => early("ground", l));

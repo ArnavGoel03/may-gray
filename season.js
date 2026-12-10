@@ -59,7 +59,7 @@ export function buildSeason() {
   const early = months.map((m) => coastCloudy(m, STORY.earlyHour)), lo = argBest(early, -1);
   if (lo >= 0) {
     setFinding($("s2-finding"), monthName(months[lo]), `is the coast's clearest month at ${hourLabel(STORY.earlyHour)}: gray on ${pct(early[lo])} of days, `
-      + `against ${pct(early[STORY.month - months[0]])} in ${monthName(STORY.month)}.`);
+      + `against ${pct(early[STORY.month - months[0]])} in ${monthName(STORY.month)} alone.`);
     panels[1].early = months[lo];
   } else $("s2-finding").hidden = true;
   d3.select("#season-scale").call(drawLegend);

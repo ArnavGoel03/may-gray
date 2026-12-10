@@ -731,7 +731,7 @@ try {
   const layerWords = (month) => {
     const at8 = (plane, names) => rnd(layerGroup(plane, names, month, 8)), name = MONTH_NAMES[month - 1];
     const [lc, li, gc, gi] = [at8("low", PL.coastal), at8("low", PL.inland), at8("ground", PL.coastal), at8("ground", PL.inland)];
-    const a = `In ${name}, at 8 AM the low deck covered the coast on ${lc}% of scans and the inland valleys on ${li}%.`;
+    const a = `In ${name}, at 8 AM the low deck covered the coast on ${lc}% of days and the inland valleys on ${li}%.`;
     const d = gi - gc;
     const b = d === 0 ? "On clear scans that hour the inland and coastal ground were the same temperature."
       : `On clear scans that hour the inland ground was ${Math.abs(d)} ${Math.abs(d) === 1 ? "degree" : "degrees"} F ${d > 0 ? "warmer" : "cooler"} than the coast's.`;
