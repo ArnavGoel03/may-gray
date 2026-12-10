@@ -427,7 +427,10 @@ const PRESETS = {
   photos: { pref: "mild", hour: 16, places: () => COASTAL },
 };
 function buildPresets() {
-  for (const btn of document.querySelectorAll(".presets button")) btn.addEventListener("click", () => applyPreset(PRESETS[btn.dataset.preset]));
+  for (const btn of document.querySelectorAll(".presets button")) btn.addEventListener("click", () => {
+    applyPreset(PRESETS[btn.dataset.preset]);
+    for (const b of document.querySelectorAll(".presets button")) b.setAttribute("aria-pressed", b === btn);
+  });
 }
 /** Sets the preference, then the best place of the preset's kind for the month shown at its hour, then the hour. Place goes
  *  flexible so the list below offers the other places for the day. */

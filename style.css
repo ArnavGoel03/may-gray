@@ -299,7 +299,7 @@ select {
   border: 1px solid var(--rule); border-radius: var(--r-pill); transition: background 0.15s var(--ease), color 0.15s var(--ease);
 }
 .flex-toggles button:hover, .pref-toggles button:hover, .presets button:hover { color: var(--ink); }
-.flex-toggles button[aria-pressed="true"], .pref-toggles button[aria-pressed="true"] { color: var(--panel); background: var(--ink); border-color: var(--ink); }
+.flex-toggles button[aria-pressed="true"], .pref-toggles button[aria-pressed="true"], .presets button[aria-pressed="true"] { color: var(--panel); background: var(--ink); border-color: var(--ink); }
 .flex-list { margin: 0; padding: 0 0 0 1.4em; }
 .flex-list li { margin: 4px 0; color: var(--ink-soft); }
 .flex-list li::marker { color: var(--muted); }
